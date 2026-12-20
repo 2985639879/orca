@@ -21,6 +21,7 @@ import {
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { ensureRuntimeEnvironmentCompatible } from '../compatibility/runtime-compatibility-probe'
 import { clearRuntimeCompatibilityCache } from '../compatibility/runtime-compatibility-cache'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import {
   relistRelayedWslHostAfterRefusal,
@@ -239,6 +240,9 @@ async function callRuntimeRpcResponseOnce<TResult>(
     : selectedParams
   target[runtimeRequestGuard]?.assertCurrent()
   options.beforeSend?.()
+  if (target.kind === 'local' && isWindowsRemoteClient()) {
+    throw new Error('Local runtime is disabled on the Windows remote client')
+  }
   const response =
     target.kind === 'local'
       ? options.abortableLocal &&

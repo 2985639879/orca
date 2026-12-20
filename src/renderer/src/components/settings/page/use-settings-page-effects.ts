@@ -17,6 +17,8 @@ import {
 import type { SettingsStoreModel } from './use-settings-store-model'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import { getSettingsSectionId } from '../navigation/settings-navigation-foundations'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isWindowsRemoteSettingsSection } from '../navigation/windows-remote-settings'
 import {
   cancelPendingSettingsTargetFocus,
   holdSettingsTargetFocusRequest
@@ -135,6 +137,12 @@ export function useSettingsPageEffects(
       repoIdToRepresentative,
       settingsNavigationTarget.sectionId
     )
+    if (isWindowsRemoteClient() && !isWindowsRemoteSettingsSection(paneSectionId)) {
+      clearSettingsTarget()
+      consumeSettingsNavigation(settingsNavigationTarget)
+      setActiveSectionId('servers')
+      return
+    }
     if (settingsNavigationTarget.intent === 'toggle' && activeSectionId === paneSectionId) {
       clearSettingsTarget()
       void closeSettingsPageWithPromptGuard()

@@ -1,4 +1,5 @@
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export type SettingsHostScope = {
   target: RuntimeClientTarget
@@ -24,6 +25,13 @@ export function resolveSettingsHostScope(args: {
       : args.choice.kind === 'environment'
         ? args.choice.environmentId
         : null
+  if (isWindowsRemoteClient()) {
+    const available = Boolean(environmentId && args.savedEnvironmentIds.includes(environmentId))
+    return {
+      target: { kind: 'environment', environmentId: environmentId ?? '' },
+      available
+    }
+  }
   if (!environmentId) {
     return LOCAL_SETTINGS_HOST_SCOPE
   }

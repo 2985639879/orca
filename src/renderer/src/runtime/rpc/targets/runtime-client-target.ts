@@ -20,7 +20,9 @@ export function runtimeTargetForOwnerEnvironment(
   if (!ownerId && isWindowsRemoteClient()) {
     throw new Error('Local runtime is disabled on the Windows remote client')
   }
-  return ownerId ? { kind: 'environment', environmentId: ownerId } : { kind: 'local' }
+  return ownerId || isWindowsRemoteClient()
+    ? { kind: 'environment', environmentId: ownerId ?? '__unpaired__' }
+    : { kind: 'local' }
 }
 
 /** The host id a transport dials: the server's runtime host, or this app. */

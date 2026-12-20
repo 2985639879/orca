@@ -16,3 +16,8 @@ export function assertLocalRuntimeAllowed(platform: NodeJS.Platform = process.pl
     throw new Error('Local runtime is disabled on the Windows remote client')
   }
 }
+
+export function isWindowsRemoteClientFromUserAgent(userAgent?: string | null): boolean {
+  if (process.platform === 'win32') return true
+  return process.platform === 'linux' && userAgent?.includes('Windows') === true && process.env.ORCA_DESKTOP_PLATFORM !== 'darwin'
+}

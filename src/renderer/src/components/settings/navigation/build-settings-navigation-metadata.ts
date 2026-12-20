@@ -9,6 +9,7 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isWindowsRemoteSettingsSection } from './windows-remote-settings'
 import {
   buildBotSettingsSections,
   buildBotsPageSettingsSections
@@ -117,7 +118,7 @@ export function buildSettingsNavigationMetadata(
   if (isWindowsRemoteClient()) {
     return [
       ...buildInterfaceSettingsSections(options, t).filter((section) =>
-        ['appearance', 'shortcuts'].includes(section.id)
+        isWindowsRemoteSettingsSection(section.id)
       ),
       ...buildRemoteSettingsSections(options, runtimeEnvironmentsSearchEntry, t)
         .filter((section) => section.id === 'servers')

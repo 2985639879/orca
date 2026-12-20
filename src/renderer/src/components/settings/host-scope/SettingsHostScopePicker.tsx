@@ -9,6 +9,7 @@ import {
   type SettingsSearchableSelectOption
 } from '../form-controls/SettingsSearchableSelect'
 import type { SettingsHostScope } from './settings-host-scope'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 const LOCAL_VALUE = 'local'
 const ENVIRONMENT_VALUE_PREFIX = 'environment:'
@@ -41,10 +42,10 @@ export function SettingsHostScopePicker({
     (environment) => environment.id === scopeEnvironmentId
   )
   const options: SettingsSearchableSelectOption[] = [
-    {
+    ...(isWindowsRemoteClient() ? [] : [{
       value: LOCAL_VALUE,
       label: translateLocalExecutionHostLabel(getLocalExecutionHostLabel())
-    },
+    }]),
     ...environments
       .filter((environment) => scope.available || environment.id !== scopeEnvironmentId)
       .map((environment) => ({
@@ -68,7 +69,7 @@ export function SettingsHostScopePicker({
     })
   }
   return (
-    <div className="flex min-w-0 items-center text-settings-detail">
+    shouldShowSettingsHostScopePicker(scope, environments) ? <div className="flex min-w-0 items-center text-settings-detail">
       <span className="sr-only">{label}</span>
       <SettingsSearchableSelect
         compact
@@ -90,7 +91,7 @@ export function SettingsHostScopePicker({
           )
         }
       />
-    </div>
+    </div> : null
   )
 }
 

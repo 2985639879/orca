@@ -52,6 +52,8 @@ import {
   projectRemovalTargets
 } from '@/components/sidebar/workspace-actions/deletion/removal-unsaved-files'
 import { appStoreActions } from '@/store/actions'
+import { isWindowsRemoteSettingsSection } from '../navigation/windows-remote-settings'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function useSettingsStoreModel() {
   const hookSettingsGroups = useSupportedGroupHookSettings()
@@ -163,7 +165,12 @@ export function useSettingsStoreModel() {
     () => fontSuggestions.filter((font) => font !== DEFAULT_APP_FONT_FAMILY),
     [fontSuggestions]
   )
-  const [activeSectionId, setActiveSectionId] = useState('general')
+  const [activeSectionId, setActiveSectionIdState] = useState(() =>
+    isWindowsRemoteClient() ? 'servers' : 'general'
+  )
+  const setActiveSectionId = useCallback((sectionId: string) => {
+    setActiveSectionIdState(isWindowsRemoteSettingsSection(sectionId) ? sectionId : 'servers')
+  }, [])
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
   const [projectSubPage, setProjectSubPage] = useState<ProjectSettingsSubpage | null>(null)
