@@ -22,18 +22,15 @@ import { DESKTOP_TERMINAL_SCROLLBACK_ROW_PRESETS as SCROLLBACK_PRESETS_ROWS } fr
 import type { SettingsStoreModel } from '../page/use-settings-store-model'
 import type { SettingsInteractionController } from '../page/use-settings-interaction-controller'
 import { hasReadyVoiceModel } from './settings-navigation-foundations'
-import { buildSettingsSearchResults } from './settings-search-results'
-import { getGeneralWorkspaceSearchDescriptors } from '../general/general-search'
-import { getGeneralEditorSearchDescriptors } from '../editor/general-editor-search'
-import { GENERAL_SUB_PAGE_ENTRY_ANCHORS } from '../general/general-setting-anchors'
-import { getGeneralSubPageTitle } from '../general/general-sub-pages'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { createSettingsProjectHeaderRepoLookup } from './settings-project-tree'
 import { useSettingsProjectTree } from './use-settings-project-tree'
 import type { SettingsProjectNavSection } from './SettingsProjectNavRow'
 import { buildSettingsPageNavGroups, buildSettingsPageRows } from './settings-pages'
 import { useActivePageSectionIds } from './use-active-page-section-ids'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isWindowsRemoteSettingsSection } from './windows-remote-settings'
+import { settingsNavigationSearchCandidates } from './settings-view-search'
 
 const EMPTY_SECTION_SEARCH_ENTRIES: SettingsSearchEntry[] = []
 
@@ -152,20 +149,7 @@ export function useSettingsNavigationModel(
     () => new Map(navSections.map((section) => [section.id, section] as const)),
     [navSections]
   )
-  const searchCandidates = useMemo(() => {
-    // General sub-page rows carry anchors in descriptors, not in their search entries.
-    const generalAnchorByTitle = new Map<string, string>([
-      ...[...getGeneralWorkspaceSearchDescriptors(), ...getGeneralEditorSearchDescriptors()].map(
-        (descriptor) => [descriptor.entry.title, descriptor.sectionId] as const
-      ),
-      ...GENERAL_SUB_PAGE_ENTRY_ANCHORS.map(
-        ([page, anchor]) => [getGeneralSubPageTitle(page, translate), anchor] as const
-      )
-    ])
-    return buildSettingsSearchResults(navSections, (section, entry) =>
-      section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
-    )
-  }, [navSections])
+  const searchCandidates = useMemo(() => settingsNavigationSearchCandidates(navSections), [navSections])
   const sectionSearchEntriesById = useMemo(
     () =>
       new Map(
@@ -226,11 +210,15 @@ export function useSettingsNavigationModel(
     }
     return nextProjectByRepoId
   }, [model.projectHostSetups, model.projects, model.repos])
-  // Pages come from every section, not the search-filtered list, so membership never shifts while typing.
+  // Windows exposes only the remote server and client presentation panes, and does not search hidden panes.
   const pageRows = useMemo(
     () =>
       buildSettingsPageRows(
-        navSections.filter((section) => section.group !== 'repositories'),
+        navSections.filter(
+          (section) =>
+            section.group !== 'repositories' &&
+            (!isWindowsRemoteClient() || isWindowsRemoteSettingsSection(section.id))
+        ),
         t
       ),
     [navSections, t]

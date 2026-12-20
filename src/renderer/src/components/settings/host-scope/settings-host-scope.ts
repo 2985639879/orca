@@ -19,14 +19,19 @@ export function resolveSettingsHostScope(args: {
   savedEnvironmentIds: readonly string[]
   catalogHydrated: boolean
 }): SettingsHostScope {
+  const selected = args.choice
   const environmentId =
     args.choice === null
       ? args.defaultEnvironmentId?.trim() || null
-      : args.choice.kind === 'environment'
-        ? args.choice.environmentId
+      : selected?.kind === 'environment'
+        ? selected.environmentId
         : null
   if (isWindowsRemoteClient()) {
-    const available = Boolean(environmentId && args.savedEnvironmentIds.includes(environmentId))
+    const available = Boolean(
+      environmentId &&
+      args.savedEnvironmentIds.includes(environmentId) &&
+      !(selected?.kind === 'local')
+    )
     return {
       target: { kind: 'environment', environmentId: environmentId ?? '' },
       available

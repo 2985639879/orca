@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { WSL_CONFIRM_UNREGISTERED_DISTRO_CHANNEL } from '../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-installed-refusal'
 
@@ -8,6 +9,7 @@ import { WSL_CONFIRM_UNREGISTERED_DISTRO_CHANNEL } from '../../../shared/remote-
  */
 export function registerWslDistroUnregisteredHandler(ipc: IpcHandleRegistrar = ipcMain): void {
   ipc.handle(WSL_CONFIRM_UNREGISTERED_DISTRO_CHANNEL, async (_event, distro: unknown) => {
+    assertWindowsRemoteExecutionChannelAllowed(WSL_CONFIRM_UNREGISTERED_DISTRO_CHANNEL)
     if (typeof distro !== 'string' || !distro.trim()) {
       return false
     }

@@ -21,6 +21,7 @@ import { translate } from '@/i18n/i18n'
 import { extractIpcErrorMessage, readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { toastSshConnectFailure } from '@/ssh/ssh-connect-failure-toast'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { isWindowsDesktopClient } from '@/lib/files/os-open/windows-path-access'
 import { defaultWslHostForAddProject } from './add-repo-default-wsl-host'
 import { addRepoOpenTargetHostId } from './add-repo-open-target-host'
@@ -63,6 +64,7 @@ export function useAddRepoHostSelection({
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const { hostOptions } = useSidebarHostScopeOptions()
   const isWebClient = isWebClientLocation()
+  const isRemoteOnly = isWebClient || isWindowsRemoteClient()
   const ephemeralRuntimeEnvironmentIds = useMemo(
     () =>
       new Set(
@@ -77,13 +79,17 @@ export function useAddRepoHostSelection({
       pickerExecutionHosts(hostOptions).filter((host) => {
         const parsed = parseExecutionHostId(host.id)
         return (
-          !(isWebClient && parsed?.kind === 'local') &&
+          !(isRemoteOnly && parsed?.kind === 'local') &&
+          !(isWindowsRemoteClient() && (parsed?.kind === 'ssh' || host.wslDistro !== undefined)) &&
           (parsed?.kind !== 'runtime' || !ephemeralRuntimeEnvironmentIds.has(parsed.environmentId))
         )
       }),
-    [ephemeralRuntimeEnvironmentIds, hostOptions, isWebClient]
+    [ephemeralRuntimeEnvironmentIds, hostOptions, isRemoteOnly]
   )
   const pairedWebRuntimeHost = isWebClient
+    ? selectableHostOptions.find((host) => host.kind === 'runtime' && canSelectAddRepoHost(host))
+    : undefined
+  const connectedRemoteHost = isWindowsRemoteClient()
     ? selectableHostOptions.find((host) => host.kind === 'runtime' && canSelectAddRepoHost(host))
     : undefined
   const hostsById = useMemo(() => indexExecutionHostsById(hostOptions), [hostOptions])
@@ -92,18 +98,20 @@ export function useAddRepoHostSelection({
   const focusedHost = isOpen
     ? hostsById.get(getSettingsFocusedExecutionHostId(settings))
     : undefined
-  const defaultWslHost = defaultWslHostForAddProject(
-    settings,
-    selectableHostOptions,
-    focusedHost,
-    isWindowsDesktopClient()
-  )
+  const defaultWslHost = isWindowsRemoteClient()
+    ? undefined
+    : defaultWslHostForAddProject(
+        settings,
+        selectableHostOptions,
+        focusedHost,
+        isWindowsDesktopClient()
+      )
   const openTargetHostId = addRepoOpenTargetHostId({
     preferredHost,
     defaultHost,
     defaultWslHost,
     focusedHost,
-    pairedWebRuntimeHost,
+    pairedWebRuntimeHost: pairedWebRuntimeHost ?? connectedRemoteHost,
     selectableHosts: selectableHostOptions,
     isWebClient
   })
@@ -111,7 +119,8 @@ export function useAddRepoHostSelection({
   const activeOpenToken = isOpen ? (openKey ?? 'open') : null
   const [lastOpenToken, setLastOpenToken] = useState<number | string | null>(activeOpenToken)
   const [selectedAddProjectHostId, setSelectedAddProjectHostId] = useState<ExecutionHostId>(
-    (isOpen ? openTargetHostId : null) ?? LOCAL_EXECUTION_HOST_ID
+    (isOpen ? openTargetHostId : null) ??
+      (isRemoteOnly && !connectedRemoteHost ? 'runtime:unpaired' : LOCAL_EXECUTION_HOST_ID)
   )
   const [hostSelectorOpen, setHostSelectorOpen] = useState(false)
   if (lastOpenToken !== activeOpenToken) {
@@ -141,16 +150,20 @@ export function useAddRepoHostSelection({
       ? undefined
       : (pairedWebRuntimeHost ??
         selectableHostOptions.find(
-          (host) => host.id === LOCAL_EXECUTION_HOST_ID && canSelectAddRepoHost(host)
+          (host) =>
+            host.id === LOCAL_EXECUTION_HOST_ID && !isRemoteOnly && canSelectAddRepoHost(host)
         ) ??
         selectableHostOptions.find((host) => canSelectAddRepoHost(host)))
   const selectedHostId =
-    selectedHost?.id ?? (isWebClient || requestedHostPending ? null : LOCAL_EXECUTION_HOST_ID)
+    selectedHost?.id ?? (isRemoteOnly || requestedHostPending ? null : LOCAL_EXECUTION_HOST_ID)
   const displayedHostId = requestedHostPending ? (requestedHost?.id ?? null) : selectedHostId
   const selectedParsedHost = parseExecutionHostId(selectedHostId)
 
   const handleSelectAddProjectHost = useCallback(
     async (hostId: ExecutionHostId): Promise<boolean> => {
+      if (isWindowsRemoteClient()) {
+        return false
+      }
       const host = selectableHostOptions.find((candidate) => candidate.id === hostId)
       if (!host || !canSelectAddRepoHost(host)) {
         return false

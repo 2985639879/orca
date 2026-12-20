@@ -45,6 +45,7 @@ import { useLocalAgentCliUpdateCheck } from '../components/agent-cli-update/use-
 import * as surfaceSettings from './root-surfaces/app-root-surface-settings'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 import type { OnboardingGate } from './startup/use-onboarding-and-feature-tips'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 import {
   AddProjectFromFolderDialog,
@@ -121,7 +122,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
 
   return (
     <>
-      {floatingWorkspace.shouldMountPanel ? (
+      {!isWindowsRemoteClient() && floatingWorkspace.shouldMountPanel ? (
         <Suspense fallback={null}>
           <OverlayBoundary
             boundaryId="overlay.floating-workspace"
@@ -140,7 +141,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
           </OverlayBoundary>
         </Suspense>
       ) : null}
-      {statusBarVisible && !isSingleWorkspaceWindow() ? (
+      {!isWindowsRemoteClient() && statusBarVisible && !isSingleWorkspaceWindow() ? (
         <Suspense fallback={<div className="h-6 min-h-[24px] shrink-0 bg-shell-frame" />}>
           <OverlayBoundary
             boundaryId="overlay.status-bar"

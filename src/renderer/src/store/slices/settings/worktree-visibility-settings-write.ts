@@ -100,7 +100,12 @@ export async function persistVisibilityAwareSettings(args: {
     set
   } = args
   // Why: the write lands on the default scope host whose defaults the store mirrors.
-  const target = defaultScopeHost(currentSettings)
+  let target
+  try {
+    target = defaultScopeHost(currentSettings)
+  } catch {
+    return
+  }
   if ('worktreeVisibilityDefaults' in normalizedUpdates && target.kind === 'environment') {
     const { worktreeVisibilityDefaults, ...localUpdates } = normalizedUpdates
     if (target.environmentId !== supportedRuntimeEnvironmentId) {
@@ -156,9 +161,7 @@ export async function persistVisibilityAwareSettings(args: {
       return
     }
     set((state) => {
-      const currentTarget = defaultScopeHost(state.settings)
-      const stillFocused =
-        currentTarget.kind === 'environment' && currentTarget.environmentId === target.environmentId
+      const stillFocused = state.settings?.activeRuntimeEnvironmentId === target.environmentId
       return {
         settings: stillFocused ? nextSettings : state.settings,
         worktreeVisibilityDefaultsByHost:

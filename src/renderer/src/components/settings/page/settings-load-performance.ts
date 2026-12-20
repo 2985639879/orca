@@ -1,3 +1,5 @@
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+
 const EAGER_SECTION_IDS = new Set(['general'])
 
 export function deriveNeededSectionIds(args: {
@@ -12,7 +14,7 @@ export function deriveNeededSectionIds(args: {
   const next = hasSearchQuery ? new Set<string>() : new Set(args.mountedSectionIds)
   if (!hasSearchQuery) {
     for (const sectionId of args.navSectionIds) {
-      if (EAGER_SECTION_IDS.has(sectionId)) {
+      if (EAGER_SECTION_IDS.has(sectionId) && !isWindowsRemoteClient()) {
         next.add(sectionId)
       }
     }
@@ -29,5 +31,5 @@ export function deriveNeededSectionIds(args: {
 }
 
 export function getInitialMountedSectionIds(): Set<string> {
-  return new Set(EAGER_SECTION_IDS)
+  return isWindowsRemoteClient() ? new Set() : new Set(EAGER_SECTION_IDS)
 }

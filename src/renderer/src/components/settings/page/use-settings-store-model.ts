@@ -38,15 +38,11 @@ import { useTerminalConfigImport } from '../terminal/configuration/useTerminalCo
 import { useWarpThemeImport } from '../terminal/themes/useWarpThemeImport'
 import { getInitialMountedSectionIds } from './settings-load-performance'
 import { useOptInOnlyExperimentRows } from '../advanced/use-opt-in-only-experiment-rows'
-import {
-  buildRepoIdToHostSelection,
-  buildRepoIdToRepresentative,
-  buildSettingsProjectList,
-  removeSettingsProjectFromAllHosts
-} from '../navigation/settings-project-list'
+import { removeSettingsProjectFromAllHosts } from '../navigation/settings-project-list'
 import { resolveSettingsHostScope } from '../host-scope/settings-host-scope'
 import { useSettingsHostNavigation } from '../host-scope/use-settings-host-navigation'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { tryDefaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { buildSettingsProjectState } from './settings-project-state'
 import {
   blockRemovalForUnsavedFiles,
   projectRemovalTargets
@@ -54,6 +50,7 @@ import {
 import { appStoreActions } from '@/store/actions'
 import { isWindowsRemoteSettingsSection } from '../navigation/windows-remote-settings'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export function useSettingsStoreModel() {
   const hookSettingsGroups = useSupportedGroupHookSettings()
@@ -86,24 +83,14 @@ export function useSettingsStoreModel() {
 
   const projectHostSetupProjection = useProjectHostSetupProjection()
   const groupingSettings = getProjectGroupingSettings(settings)
-  // Use navigation’s grouping inputs so pane and navigation lists agree.
-  const settingsProjectList = useMemo(
+  const { settingsProjectList, repoIdToRepresentative, repoIdToHostSelection } = useMemo(
     () =>
-      buildSettingsProjectList(repos, {
-        projects: projectHostSetupProjection.projects,
-        projectHostSetups: projectHostSetupProjection.setups,
+      buildSettingsProjectState({
+        repos,
+        projectHostSetupProjection,
         groupingSettings
       }),
     [repos, projectHostSetupProjection, groupingSettings]
-  )
-  const repoIdToRepresentative = useMemo(
-    () => buildRepoIdToRepresentative(settingsProjectList),
-    [settingsProjectList]
-  )
-  // Deep links must choose the repo’s host before host-specific anchors render.
-  const repoIdToHostSelection = useMemo(
-    () => buildRepoIdToHostSelection(settingsProjectList),
-    [settingsProjectList]
   )
   // Remove the entry’s setups on every host; split clones own separate entries.
   const removeProjectAllHosts = useCallback(
@@ -126,7 +113,8 @@ export function useSettingsStoreModel() {
   const isWindows = isWindowsUserAgent()
   const isMac = isMacUserAgent()
   const isWebClient = isWebClientLocation()
-  const showDesktopOnlySettings = !isWebClient
+  const isWindowsClient = isWindowsRemoteClient()
+  const showDesktopOnlySettings = !isWebClient && !isWindowsClient
   // Match navigation’s gate so the Linear entry and pane appear together.
   const linearConnected = useLinearProviderConnected()
   const activeSkillRuntime = useActiveProjectSkillRuntime()
@@ -165,11 +153,21 @@ export function useSettingsStoreModel() {
     () => fontSuggestions.filter((font) => font !== DEFAULT_APP_FONT_FAMILY),
     [fontSuggestions]
   )
-  const [activeSectionId, setActiveSectionIdState] = useState(() =>
+  const [activeSectionIdState, setActiveSectionIdState] = useState(() =>
     isWindowsRemoteClient() ? 'servers' : 'general'
   )
+  const activeSectionId =
+    isWindowsRemoteClient() && !isWindowsRemoteSettingsSection(activeSectionIdState)
+      ? 'servers'
+      : activeSectionIdState
   const setActiveSectionId = useCallback((sectionId: string) => {
-    setActiveSectionIdState(isWindowsRemoteSettingsSection(sectionId) ? sectionId : 'servers')
+    setActiveSectionIdState(
+      isWindowsRemoteClient()
+        ? isWindowsRemoteSettingsSection(sectionId)
+          ? sectionId
+          : 'servers'
+        : sectionId
+    )
   }, [])
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
@@ -199,9 +197,9 @@ export function useSettingsStoreModel() {
     releaseNativeAccounts,
     consumeSettingsNavigation
   } = useSettingsHostNavigation(settingsNavigationTarget)
-  const defaultScope = defaultScopeHost(settings)
+  const defaultScope = tryDefaultScopeHost(settings)
   const defaultRuntimeEnvironmentId =
-    defaultScope.kind === 'environment' ? defaultScope.environmentId : null
+    defaultScope?.kind === 'environment' ? defaultScope.environmentId : null
   // Key by IDs so status-only catalog changes cannot restart host-scoped loads.
   const savedEnvironmentIdsKey = runtimeEnvironments.map((environment) => environment.id).join('\n')
   // Web clients use their serving host and cannot offer host selection.
@@ -311,7 +309,12 @@ export function useSettingsStoreModel() {
     nativeAccounts,
     releaseNativeAccounts,
     consumeSettingsNavigation,
-    setSettingsHostChoice
+    onSettingsHostChoice: (choice: RuntimeClientTarget) => {
+      if (isWindowsRemoteClient() && choice.kind !== 'environment') {
+        return
+      }
+      setSettingsHostChoice(choice)
+    }
   }
 }
 

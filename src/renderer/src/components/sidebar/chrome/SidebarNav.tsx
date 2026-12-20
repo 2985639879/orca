@@ -20,12 +20,13 @@ import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
 import { useCurrentWindowProjectClaim } from '@/lib/workspace/ownership/window-ownership-client'
 import { findProjectWindowRepo } from '@/lib/workspace/creation/project-window-create-target'
 import { appStoreActions } from '@/store/actions'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function shouldShowMobileButton(
   settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
 ): boolean {
   // Default-off: existing profiles without a choice were migrated to an explicit true on load.
-  return settings?.showMobileButton === true
+  return settings?.showMobileButton === true && !isWindowsRemoteClient()
 }
 
 export function shouldShowAutomationsButton(

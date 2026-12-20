@@ -3,6 +3,7 @@ import type { Store } from '../persistence/loading-store/store'
 import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/execution/commit-message-agent-environment'
 import { ensureSpeechServiceFactories } from '../speech/speech-runtime-service'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { isWindowsRemoteClient } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 export const SPEECH_IPC_CHANNELS = [
   'speech:cleanUpDictation',
@@ -32,6 +33,9 @@ export function registerLazySpeechHandlers(
   const pendingAudioPortEvents: { event: IpcMainEvent; sessionId: string }[] = []
 
   ipcMain.on('speech:audioPort', (event, sessionId: string) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     if (audioPortHandler) {
       audioPortHandler(event, sessionId)
       return

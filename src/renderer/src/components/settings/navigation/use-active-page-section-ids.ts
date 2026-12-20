@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { SettingsStoreModel } from '../page/use-settings-store-model'
 import { findSettingsPageRow, type SettingsPageRow } from './settings-pages'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 // A page stacks all its sections; search results and sub-pages still show only the picked one.
 export function useActivePageSectionIds(
@@ -12,6 +13,7 @@ export function useActivePageSectionIds(
 ): readonly string[] {
   const { activeSectionId } = model
   const showsSingleSection =
+    isWindowsRemoteClient() ||
     model.settingsSearchQuery.trim() !== '' ||
     (activeSectionId === 'general' && model.generalSubPage !== null) ||
     (activeSectionId === 'mcp-servers' && model.mcpServerSubPage !== null)

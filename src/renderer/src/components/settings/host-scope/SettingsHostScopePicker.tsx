@@ -24,6 +24,9 @@ export function shouldShowSettingsHostScopePicker(
   scope: SettingsHostScope,
   environments: readonly PublicKnownRuntimeEnvironment[]
 ): boolean {
+  if (isWindowsRemoteClient()) {
+    return environments.length > 0
+  }
   return environments.length > 0 || scope.target.kind === 'environment'
 }
 
@@ -31,7 +34,7 @@ export function SettingsHostScopePicker({
   scope,
   environments,
   onChoose
-}: SettingsHostScopePickerProps): React.JSX.Element {
+}: SettingsHostScopePickerProps): React.JSX.Element | null {
   const t = useTranslate()
   const scopeEnvironmentId = runtimeTargetEnvironmentId(scope.target)
   const value = scopeEnvironmentId
@@ -42,10 +45,14 @@ export function SettingsHostScopePicker({
     (environment) => environment.id === scopeEnvironmentId
   )
   const options: SettingsSearchableSelectOption[] = [
-    ...(isWindowsRemoteClient() ? [] : [{
-      value: LOCAL_VALUE,
-      label: translateLocalExecutionHostLabel(getLocalExecutionHostLabel())
-    }]),
+    ...(isWindowsRemoteClient()
+      ? []
+      : [
+          {
+            value: LOCAL_VALUE,
+            label: translateLocalExecutionHostLabel(getLocalExecutionHostLabel())
+          }
+        ]),
     ...environments
       .filter((environment) => scope.available || environment.id !== scopeEnvironmentId)
       .map((environment) => ({
@@ -68,8 +75,8 @@ export function SettingsHostScopePicker({
       disabled: true
     })
   }
-  return (
-    shouldShowSettingsHostScopePicker(scope, environments) ? <div className="flex min-w-0 items-center text-settings-detail">
+  return shouldShowSettingsHostScopePicker(scope, environments) ? (
+    <div className="flex min-w-0 items-center text-settings-detail">
       <span className="sr-only">{label}</span>
       <SettingsSearchableSelect
         compact
@@ -82,17 +89,19 @@ export function SettingsHostScopePicker({
         )}
         onValueChange={(next) =>
           onChoose(
-            next.startsWith(ENVIRONMENT_VALUE_PREFIX)
-              ? {
-                  kind: 'environment',
-                  environmentId: next.slice(ENVIRONMENT_VALUE_PREFIX.length)
-                }
-              : { kind: 'local' }
+            next === LOCAL_VALUE && isWindowsRemoteClient()
+              ? { kind: 'environment', environmentId: '' }
+              : next.startsWith(ENVIRONMENT_VALUE_PREFIX)
+                ? {
+                    kind: 'environment',
+                    environmentId: next.slice(ENVIRONMENT_VALUE_PREFIX.length)
+                  }
+                : { kind: 'local' }
           )
         }
       />
-    </div> : null
-  )
+    </div>
+  ) : null
 }
 
 /** Shown in place of a host-owned pane whose chosen server is no longer saved. */

@@ -2,6 +2,10 @@
 import { homedir } from 'node:os'
 import { ipcMain, type WebContents } from 'electron'
 import {
+  assertWindowsRemoteExecutionChannelAllowed,
+  isWindowsRemoteClient
+} from '../../../shared/remote-runtime/windows-remote-client-policy'
+import {
   PLAIN_SSH_TERMINAL_CHANNELS,
   type PlainSshTerminalEvent
 } from '../../../shared/terminal/runtime/plain-ssh-terminal'
@@ -98,6 +102,7 @@ export function registerPlainSshTerminalHandlers(
   ipcMain.removeAllListeners(ack)
 
   handle(open, async (ipcEvent, args: { targetId?: unknown; cols?: unknown; rows?: unknown }) => {
+    assertWindowsRemoteExecutionChannelAllowed(open)
     const sender = ipcEvent.sender
     const { sessions, deps } = await loadPlainSshTerminalRuntime()
     if (sender.isDestroyed()) {
@@ -117,9 +122,15 @@ export function registerPlainSshTerminalHandlers(
     )
   })
   ipcMain.on(write, (ipcEvent, args: { sessionId?: unknown; data?: unknown }) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     loadedRuntime?.sessions.writePlainSshTerminal(args?.sessionId, ipcEvent.sender.id, args?.data)
   })
   ipcMain.on(resize, (ipcEvent, args: { sessionId?: unknown; cols?: unknown; rows?: unknown }) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     loadedRuntime?.sessions.resizePlainSshTerminal(
       args?.sessionId,
       ipcEvent.sender.id,
@@ -128,9 +139,15 @@ export function registerPlainSshTerminalHandlers(
     )
   })
   ipcMain.on(close, (ipcEvent, args: { sessionId?: unknown }) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     loadedRuntime?.sessions.closePlainSshTerminal(args?.sessionId, ipcEvent.sender.id)
   })
   ipcMain.on(ack, (ipcEvent, args: { sessionId?: unknown; chars?: unknown }) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     loadedRuntime?.sessions.ackPlainSshTerminal(args?.sessionId, ipcEvent.sender.id, args?.chars)
   })
 }

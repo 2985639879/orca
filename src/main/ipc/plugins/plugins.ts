@@ -16,6 +16,7 @@ import {
   type PluginMarketplaceHandlerServicesSource
 } from './lazy-plugin-marketplaces-ipc'
 import { registerLazyIpcHandleGroup, type IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { windowsRemoteGuardedRegistrar } from '../windows-remote-ipc-guard'
 
 const PLUGIN_FRAME_ENTRY_IPC_CHANNELS = [
   'plugins:readPanelEntry',
@@ -65,8 +66,9 @@ export function registerPluginHandlers(
   store: Store,
   pluginService: PluginService,
   marketplaceServices?: PluginMarketplaceHandlerServicesSource,
-  ipc: IpcHandleRegistrar = ipcMain
+  rawIpc: IpcHandleRegistrar = ipcMain
 ): void {
+  const ipc = windowsRemoteGuardedRegistrar(rawIpc)
   // All handlers must await startup discovery to avoid returning a pre-discovery empty list.
   ipc.handle('plugins:list', async () => listPluginsForClients(pluginService))
   ipc.handle('plugins:takeRequiredPluginFailures', () => takeRequiredPluginFailures())

@@ -3,6 +3,7 @@ import { routeAppViewToMainWindow } from '@/lib/workspace/ownership/route-app-vi
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { isSettingsNavigationTarget } from '../../../components/settings/navigation/settings-navigation-types'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
@@ -17,6 +18,15 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
           view: 'settings',
           ...(target ? { settingsTarget: target } : {})
         })
+        return
+      }
+      if (isWindowsRemoteClient()) {
+        get().clearSettingsTarget()
+        set((state) => ({
+          activeView: 'settings',
+          previousViewBeforeSettings:
+            state.activeView === 'settings' ? state.previousViewBeforeSettings : state.activeView
+        }))
         return
       }
       // Why: settings search is a transient filter; opening Settings shouldn't inherit hidden sections from last visit.

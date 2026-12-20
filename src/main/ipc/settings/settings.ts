@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
-import { assertLocalRuntimeAllowed, isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
+import { isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -127,7 +127,6 @@ export function registerSettingsHandlers(
   })
 
   ipcMain.handle('settings:set', async (event, args: Partial<GlobalSettings>) => {
-    assertLocalRuntimeAllowed()
     const { handleSettingsSet } = await import('./settings-set-handler')
     const { sanitizedArgs, before, result } = await handleSettingsSet(
       store,

@@ -20,9 +20,7 @@ export function runtimeTargetForOwnerEnvironment(
   if (!ownerId && isWindowsRemoteClient()) {
     throw new Error('Local runtime is disabled on the Windows remote client')
   }
-  return ownerId || isWindowsRemoteClient()
-    ? { kind: 'environment', environmentId: ownerId ?? '__unpaired__' }
-    : { kind: 'local' }
+  return ownerId ? { kind: 'environment', environmentId: ownerId } : { kind: 'local' }
 }
 
 /** The host id a transport dials: the server's runtime host, or this app. */
@@ -46,7 +44,7 @@ export function ipcOrRuntimeTargetForHostId(
   hostId: ExecutionHostId | null | undefined
 ): RuntimeClientTarget | null {
   const parsed = parseRoutableExecutionHostId(hostId)
-  if (!parsed) {
+  if (!parsed || (isWindowsRemoteClient() && parsed.kind !== 'runtime')) {
     return null
   }
   return parsed.kind === 'runtime'
@@ -68,7 +66,7 @@ export function runtimeRpcTargetForAuthorityKey(
   if (authority.endpoint.kind === 'environment') {
     return { kind: 'environment', environmentId: authority.endpoint.environmentId }
   }
-  return authority.at === 'local' ? { kind: 'local' } : null
+  return authority.at === 'local' && !isWindowsRemoteClient() ? { kind: 'local' } : null
 }
 
 /**
@@ -81,9 +79,9 @@ export function hostRouteForAuthority(authority: HostAuthority): HostRoute {
   const { endpoint } = authority
   return {
     target:
-      endpoint.kind === 'self'
+      endpoint.kind === 'self' && !isWindowsRemoteClient()
         ? { kind: 'local' }
-        : { kind: 'environment', environmentId: endpoint.environmentId },
+        : { kind: 'environment', environmentId: endpoint.kind === 'environment' ? endpoint.environmentId : '' },
     at: authority.at
   }
 }

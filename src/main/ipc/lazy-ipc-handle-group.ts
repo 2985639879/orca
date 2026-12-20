@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 export type IpcHandleListener = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
 
@@ -42,6 +43,7 @@ export function registerLazyIpcHandleGroup(
 
   for (const channel of channels) {
     registrar.handle(channel, (event, ...args) => {
+      assertWindowsRemoteExecutionChannelAllowed(channel)
       if (loadedHandlers) {
         const fn = loadedHandlers.get(channel)
         if (!fn) {

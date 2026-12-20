@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { isWindowsRemoteClient } from '../../shared/remote-runtime/windows-remote-client-policy'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
 import { parseOpenInMainWindowRequest } from '../../shared/window-ownership/main-window-view-request'
@@ -44,7 +45,7 @@ export function registerMainProcessIpcHandlers(): void {
     sendToAllFullWindows('app:agentSessionUploadRemoved', uploadDir)
   })
   ipcMain.handle('app:recoverLegacyWorkerTerminalsForRendererStartup', async (_event, options) => {
-    if (!state.core.runtime) {
+    if (isWindowsRemoteClient() || !state.core.runtime) {
       return
     }
     const { recoverLegacyWorkerTerminalsForRendererStartup } =

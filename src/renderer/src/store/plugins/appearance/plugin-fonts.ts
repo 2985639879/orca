@@ -11,6 +11,7 @@ import {
 import { splitFontFamilyList } from '../../../../../shared/styles/font-family-list'
 import { parsePluginImageUrl } from '../../../../../shared/plugins/images/plugin-image-url'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { isLivePlugin, usePluginListDerived } from '../catalog/plugin-contribution-catalog'
 
 type PluginFontFace = { url: string; weight: string; style: 'normal' | 'italic' }
@@ -34,7 +35,7 @@ export function collectActivePluginFonts(
   plugins: readonly PluginHostListEntry[]
 ): ActivePluginFont[] {
   // Why desktop only: a web client cannot load the scheme main serves fonts from.
-  if (isWebClientLocation()) {
+  if (isWebClientLocation() || isWindowsRemoteClient()) {
     return []
   }
   return plugins.filter(isLivePlugin).flatMap((plugin) =>

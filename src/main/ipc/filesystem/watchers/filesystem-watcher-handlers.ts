@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../../shared/remote-runtime/windows-remote-client-policy'
 import { watcherLifecycleState } from './filesystem-watcher-lifecycle-state'
 import type * as FilesystemWatcherLocalSubscription from './filesystem-watcher-local-subscription'
 import type { WatchWorktreeResult } from '../../../../shared/file-watch/watch-worktree-result'
@@ -13,6 +14,7 @@ export function registerFilesystemWatcherHandlers(): void {
       event,
       args: { worktreePath: string; connectionId?: string }
     ): Promise<WatchWorktreeResult | undefined> => {
+      assertWindowsRemoteExecutionChannelAllowed('fs:watchWorktree')
       // Remote workspaces watch through runtime streams; local IPC has no SSH filesystem transport.
       if (args.connectionId) {
         return undefined
@@ -32,6 +34,7 @@ export function registerFilesystemWatcherHandlers(): void {
       event,
       args: { worktreePath: string; connectionId?: string; handOver?: boolean }
     ): FsChangedPayload | undefined => {
+      assertWindowsRemoteExecutionChannelAllowed('fs:unwatchWorktree')
       if (args.connectionId) {
         return undefined
       }

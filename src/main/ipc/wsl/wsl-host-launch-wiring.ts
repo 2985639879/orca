@@ -7,6 +7,7 @@ import { readWslHostRecordsQuietly } from '../../wsl/host-lifecycle/wsl-host-con
 import type { WslHostService } from '../../wsl/host-lifecycle/wsl-host-service'
 import { readFakeWslHostsConfig } from '../../wsl/host-lifecycle/wsl-host-e2e-fake-connector'
 import { pruneUnwantedReasks } from '../preflight/wsl-renderer-reask-deferrals'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import {
   createWslFocusRecheck,
   recheckStoppedWslDistros,
@@ -83,6 +84,7 @@ export function registerWslHostLaunchHandlers(
 ): void {
   // Absent means on: only a stored false turns a host off.
   handle('wslHosts:getConnectOnLaunch', async (): Promise<Record<string, boolean>> => {
+    assertWindowsRemoteExecutionChannelAllowed('wslHosts:getConnectOnLaunch')
     const records = await readWslHostRecordsQuietly(getUserDataPath())
     return Object.fromEntries(
       records.map((record) => [record.environmentId, record.connectOnLaunch !== false])
@@ -91,6 +93,7 @@ export function registerWslHostLaunchHandlers(
   handle(
     'wslHosts:setConnectOnLaunch',
     async (_event, request: { environmentId?: unknown; enabled?: unknown }): Promise<void> => {
+      assertWindowsRemoteExecutionChannelAllowed('wslHosts:setConnectOnLaunch')
       if (typeof request?.environmentId !== 'string' || typeof request.enabled !== 'boolean') {
         throw new Error('Invalid Connect on launch request.')
       }

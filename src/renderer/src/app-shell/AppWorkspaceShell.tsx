@@ -25,6 +25,8 @@ import { RightSidebarToggle } from './chrome/RightSidebarToggle'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isWindowsRemoteViewAllowed } from '@/lib/workspace/ownership/windows-remote-view'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
 const MemoFloatingTerminalToggleButton = memo(FloatingTerminalToggleButton)
@@ -39,7 +41,7 @@ const PendingNativeChatCreation = lazy(
 const TaskPage = lazy(() => import('../components/task-page/TaskPage'))
 const AutomationsPage = lazy(() => import('../components/automations/AutomationsPage'))
 const ActivityPrototypePage = lazy(() => import('../components/activity/ActivityPrototypePage'))
-const Settings = lazy(() => import('../components/settings/Settings'))
+export const Settings = lazy(() => import('../components/settings/Settings'))
 const SkillsPage = lazy(() => import('../components/skills/SkillsPage'))
 const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage'))
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
@@ -100,27 +102,41 @@ function PendingCreationSurface(props: {
   return opensChat ? <PendingNativeChatCreation {...props} /> : <WorktreeCreationPanel {...props} />
 }
 
-function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
+function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element | null {
+  if (layout.activeView === 'settings') {
+    return null
+  }
+  return <WorkspacePage layout={layout} />
+}
+
+function WorkspacePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const { activeView, activePendingCreationId, creationLayoutActive } = layout
+  const windowsRemote = isWindowsRemoteClient()
   return (
     <>
-      {activeView === 'settings' ? <Settings /> : null}
       {activeView === 'skills' ? <SkillsPage /> : null}
       {activeView === 'artifacts' ? <ArtifactsPage /> : null}
       {activeView === 'tasks' ? <TaskPage /> : null}
       {activeView === 'automations' ? <AutomationsPage /> : null}
       {activeView === 'activity' ? <ActivityPrototypePage /> : null}
-      {activeView === 'space' ? <WorkspaceSpacePage /> : null}
-      {activeView === 'mobile' ? <MobilePage /> : null}
-      {activeView === 'plugins' ? <PluginsPage /> : null}
+      {activeView === 'space' && isWindowsRemoteViewAllowed(activeView) ? (
+        <WorkspaceSpacePage />
+      ) : null}
+      {activeView === 'mobile' && isWindowsRemoteViewAllowed(activeView) ? <MobilePage /> : null}
+      {activeView === 'plugins' && isWindowsRemoteViewAllowed(activeView) ? (
+        <PluginsPage />
+      ) : null}
       <BotDialogMounts />
-      {activeView === 'terminal' && creationLayoutActive && activePendingCreationId ? (
+      {activeView === 'terminal' &&
+      creationLayoutActive &&
+      activePendingCreationId &&
+      !windowsRemote ? (
         <PendingCreationSurface
           creationId={activePendingCreationId}
           reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
         />
       ) : null}
-      {layout.showLanding ? <Landing /> : null}
+      {layout.showLanding && !windowsRemote ? <Landing /> : null}
     </>
   )
 }
@@ -131,6 +147,7 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
+  const settingsOpen = layout.activeView === 'settings'
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -216,11 +233,15 @@ export function AppWorkspaceShell(props: {
               titlebarLeftControls={titlebarLeftControls}
               rail={
                 <AppRail
-                  listVisible={layout.showSidebar && layout.sidebarOpen}
+                  listVisible={!settingsOpen && layout.showSidebar && layout.sidebarOpen}
                   style={layout.leftSidebarStyle}
                 />
               }
-              list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
+              list={
+                settingsOpen ? null : (
+                  <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
+                )
+              }
             />
             <div
               className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
@@ -228,9 +249,14 @@ export function AppWorkspaceShell(props: {
               data-shell-card-inset-left={insetCardLeft ? '' : undefined}
               data-shell-card-below-header={cardBelowHeader ? '' : undefined}
               data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
-              data-shell-card-settings={layout.activeView === 'settings' ? '' : undefined}
+              data-shell-card-settings={settingsOpen ? '' : undefined}
               data-shell-card-page={layout.terminalWorkbenchVisible ? undefined : ''}
             >
+              {settingsOpen ? (
+                <Suspense fallback={null}>
+                  <Settings />
+                </Suspense>
+              ) : null}
               {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
               {layout.stackedSidebarOpen ? (
                 <div className="titlebar">{titlebarMainStrip}</div>
@@ -263,7 +289,7 @@ export function AppWorkspaceShell(props: {
                       : 'relative isolate flex flex-1 min-w-0 min-h-0 flex-col'
                   }
                 >
-                  {layout.shouldMountTerminalWorkbench ? (
+                  {!settingsOpen && layout.shouldMountTerminalWorkbench ? (
                     <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
                       <Suspense fallback={null}>
                         <RecoverableRenderErrorBoundary
@@ -325,6 +351,7 @@ export function AppWorkspaceShell(props: {
         {/* Why: outside the content column so the parked launcher stays above the right sidebar too; hide while Settings is shown (unless open) so it never covers Settings switches. */}
         {floatingWorkspace.showToggleButton &&
         !capturingPluginShot &&
+        !isWindowsRemoteClient() &&
         (layout.activeView !== 'settings' || floatingWorkspace.open) ? (
           <MemoFloatingTerminalToggleButton
             open={floatingWorkspace.open}

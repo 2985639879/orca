@@ -6,6 +6,7 @@ import { useRuntimeHostStatusViewSelector } from '@/store/slices/runtime-status/
 import { AGENT_SESSION_PERMISSION_OWN_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/options/permissions/agent-session-permission-modes-capability'
 import type { StructuredAgentSessionHostCapabilityState } from '../../../../../shared/agent-session/capabilities/structured-agent-session-host-capability'
 import { useEffect, useState } from 'react'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { AGENT_SESSION_CONVERSATION_STOP_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/lifecycle/stopping/agent-session-stop-capabilities'
 import {
   AGENT_SESSION_QUEUED_COMMANDS_RUNTIME_CAPABILITY,
@@ -63,7 +64,7 @@ export function useStructuredAgentSessionOwnPermissionState(
     () => 'unknown' as const
   )
   useEffect(() => {
-    if (viewActive && target?.kind === 'local') {
+    if (viewActive && target?.kind === 'local' && !isWindowsRemoteClient()) {
       void ensureLocalRuntimeCapabilities()
     }
   }, [target?.kind, viewActive])
@@ -113,7 +114,9 @@ export function useStructuredAgentSessionHostCapabilityState(
     let cancelled = false
     const probe: Promise<StructuredAgentSessionHostCapabilityState> =
       environmentId === null
-        ? ensureLocalRuntimeCapabilities().then(() => localCapabilityState(capability))
+        ? isWindowsRemoteClient()
+          ? Promise.resolve<'unsupported'>('unsupported')
+          : ensureLocalRuntimeCapabilities().then(() => localCapabilityState(capability))
         : optional
           ? runtimeEnvironmentSupportsCapabilities(environmentId, [capability], undefined, [
               capability

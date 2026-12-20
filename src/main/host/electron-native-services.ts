@@ -1,4 +1,5 @@
 import { ipcMain, powerMonitor, session } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 import { setPtyHostBindings } from '../ipc/pty/pty-host-bindings'
 import { windowOfSender } from '../window/app-window-registry'
 import { electronRuntimeDesktopSurface } from './electron-runtime-desktop-surface'
@@ -17,8 +18,24 @@ import {
 
 export function installElectronNativeServices(): void {
   // Bind PTY IPC/power at process scope: headless serve has no window yet and must not register no-op handlers.
+  const ptyIpc = {
+    handle: (channel: string, listener: Parameters<typeof ipcMain.handle>[1]) => {
+      ipcMain.handle(channel, (event, ...args) => {
+        assertWindowsRemoteExecutionChannelAllowed(channel)
+        return listener(event, ...args)
+      })
+    },
+    on: (channel: string, listener: Parameters<typeof ipcMain.on>[1]) => {
+      ipcMain.on(channel, (event, ...args) => {
+        assertWindowsRemoteExecutionChannelAllowed(channel)
+        listener(event, ...args)
+      })
+    },
+    removeHandler: (channel: string) => ipcMain.removeHandler(channel),
+    removeAllListeners: (channel: string) => ipcMain.removeAllListeners(channel)
+  }
   setPtyHostBindings({
-    ipc: ipcMain,
+    ipc: ptyIpc,
     power: powerMonitor,
     windowKeyOfSender: (sender) => windowOfSender(sender)?.windowKey ?? null,
     resolveFullTrustWindowOfSender: (sender) => {

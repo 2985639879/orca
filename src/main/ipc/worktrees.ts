@@ -17,13 +17,15 @@ import type { registerWorktreeCreateHandlers } from './worktrees/create/register
 import type { WorktreeIpcContext } from './worktrees/worktree-ipc-context'
 import { registerDetectedWorktreeHandlers } from './worktrees/listing/register-detected-worktree-handlers'
 import { registerWorktreeCatalogHandlers } from './worktrees/listing/register-worktree-catalog-handlers'
+import { windowsRemoteGuardedRegistrar } from './windows-remote-ipc-guard'
 
 export function registerWorktreeIpc(
   context: WorktreeIpcContext,
-  ipc: IpcHandleRegistrar,
+  rawIpc: IpcHandleRegistrar,
   registerLazyIpcHandleGroup: typeof lazyGroup,
   createHost: () => Promise<Parameters<typeof registerWorktreeCreateHandlers>[2]>
 ): void {
+  const ipc = windowsRemoteGuardedRegistrar(rawIpc)
   registerWorktreeCatalogHandlers(context, ipc)
   registerDetectedWorktreeHandlers(context, ipc)
   registerLazyIpcHandleGroup(WORKTREE_HOST_CATALOG_CHANNELS, async (ipc) => {

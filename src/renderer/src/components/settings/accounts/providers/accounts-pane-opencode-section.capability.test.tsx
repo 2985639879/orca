@@ -2,7 +2,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { getDefaultSettings } from '../../../../../../shared/orca-profiles/constants'
-import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 
 const credentialStatus = vi.fn().mockResolvedValue({ apiKeyConfigured: false })
 const saveApiKey = vi.fn()
@@ -17,9 +16,12 @@ vi.stubGlobal('api', {
   }
 })
 
-import { renderOpenCodeAccountsSection } from './accounts-pane-opencode-section'
+import {
+  renderOpenCodeAccountsSection,
+  type OpenCodeAccountsSectionModel
+} from './accounts-pane-opencode-section'
 
-function model(overrides: Partial<AccountsPaneSectionModel>): AccountsPaneSectionModel {
+function model(overrides: Partial<OpenCodeAccountsSectionModel>): OpenCodeAccountsSectionModel {
   return {
     settings: {
       ...getDefaultSettings('/fixture'),
@@ -32,7 +34,7 @@ function model(overrides: Partial<AccountsPaneSectionModel>): AccountsPaneSectio
     openCodeConfigured: false,
     isRemoteAccountScope: false,
     ...overrides
-  } as unknown as AccountsPaneSectionModel
+  }
 }
 
 afterEach(() => {

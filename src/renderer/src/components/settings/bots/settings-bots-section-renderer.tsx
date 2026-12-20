@@ -71,7 +71,7 @@ export function renderBotsSettingsSections(context: SettingsRenderContext): Reac
                   <SettingsHostScopePicker
                     scope={model.settingsHostScope}
                     environments={model.runtimeEnvironments}
-                    onChoose={model.setSettingsHostChoice}
+                    onChoose={model.onSettingsHostChoice}
                   />
                 ) : undefined
               }

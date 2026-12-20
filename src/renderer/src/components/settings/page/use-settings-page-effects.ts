@@ -44,6 +44,7 @@ export function useSettingsPageEffects(
     setMountedSectionIds,
     setQuickCommandAddIntentSignal,
     setRemoteServerAddIntentSignal,
+    setActiveSectionId,
     consumeSettingsNavigation,
     setSettingsProjectHostSelection,
     setSshHostAddIntentSignal,
@@ -69,6 +70,12 @@ export function useSettingsPageEffects(
       setGeneralSubPage(null)
     }
   }, [activeSectionId, setGeneralSubPage])
+
+  useEffect(() => {
+    if (isWindowsRemoteClient() && !isWindowsRemoteSettingsSection(activeSectionId)) {
+      setActiveSectionId('servers')
+    }
+  }, [activeSectionId, setActiveSectionId])
 
   // A server's page is one host's; another host or section goes back to the list.
   const settingsHostKey = runtimeTargetEnvironmentId(settingsHostScope.target)
@@ -237,6 +244,7 @@ export function useSettingsPageEffects(
     setPendingNavRequestTick,
     setQuickCommandAddIntentSignal,
     setRemoteServerAddIntentSignal,
+    setActiveSectionId,
     consumeSettingsNavigation,
     setGeneralSubPage,
     setMcpServerSubPage,

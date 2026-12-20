@@ -28,6 +28,7 @@ import {
   type OfferWslHost
 } from './add-repo-local-path-batch'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function useAddRepoLocalFolderFlow({
   isOpen,
@@ -289,6 +290,9 @@ export function useAddRepoLocalFolderFlow({
   })
 
   const handleBrowse = useCallback(async (): Promise<void> => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const gen = ++localAddGenRef.current
     setIsAdding(true)
     setAddProjectBusyLabel(addRepoBusyLabels.chooseFolder())

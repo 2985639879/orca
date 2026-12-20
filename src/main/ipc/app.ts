@@ -23,6 +23,7 @@ import {
 import { setWindowMaterialSuppressed } from '../window/presentation/window-material-suppression'
 import { resolveSenderWindow } from '../window/app-window-routing'
 import { isFullTrustUIRenderer } from './ui'
+import { windowsRemoteGuardedRegistrar } from './windows-remote-ipc-guard'
 import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import {
   isOrcaAppWindowRenderer,
@@ -212,15 +213,16 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
   })
 
   // Async probes avoid blocking PTY traffic and IPC for up to 5s per capability read.
-  ipcMain.handle('wsl:isAvailable', async (): Promise<boolean> => {
+  const local = windowsRemoteGuardedRegistrar(ipcMain)
+  local.handle('wsl:isAvailable', async (): Promise<boolean> => {
     const { isWslAvailableAsync } = await import('../wsl/discovery/wsl-availability')
     return isWslAvailableAsync()
   })
-  ipcMain.handle('wsl:listDistros', async (): Promise<string[]> => {
+  local.handle('wsl:listDistros', async (): Promise<string[]> => {
     const { listWslDistrosAsync } = await import('../wsl/discovery/distro-catalog')
     return listWslDistrosAsync()
   })
-  ipcMain.handle(
+  local.handle(
     'wsl:resolveMappedDrivePath',
     async (_event, mappedPath: unknown): Promise<string | null> => {
       const { resolveWslMappedDrivePath } = await import('../wsl/filesystem/wsl-mapped-drive-share')
@@ -228,12 +230,12 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
       return resolveWslMappedDrivePath(mappedPath, undefined, { userAct: true })
     }
   )
-  ipcMain.handle('pwsh:isAvailable', async (): Promise<boolean> => {
+  local.handle('pwsh:isAvailable', async (): Promise<boolean> => {
     const { isWindowsPwshInstalledAsync } =
       await import('../providers/shell-launch/windows/powershell-launch-async')
     return isWindowsPwshInstalledAsync()
   })
-  ipcMain.handle('gitBash:isAvailable', async (): Promise<boolean> => {
+  local.handle('gitBash:isAvailable', async (): Promise<boolean> => {
     const { refreshGitBashAvailabilityAsync } = await import('../pty/shell-startup/git-bash')
     return refreshGitBashAvailabilityAsync()
   })
@@ -330,9 +332,8 @@ export function registerAppHandlers(store: Store, options: RegisterAppHandlersOp
     return ensureDefaultFloatingWorkspacePath()
   })
 
-  ipcMain.handle('app:pickFloatingMarkdownDocument', (event) => pickFloatingMarkdownDocument(event))
-
-  ipcMain.handle('app:pickFloatingWorkspaceDirectory', (event) =>
+  local.handle('app:pickFloatingMarkdownDocument', (event) => pickFloatingMarkdownDocument(event))
+  local.handle('app:pickFloatingWorkspaceDirectory', (event) =>
     pickFloatingWorkspaceDirectory(event, store)
   )
 }

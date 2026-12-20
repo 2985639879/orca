@@ -4,6 +4,7 @@
  * is closed, before it touches anything. Bringing a moved project back here is retired.
  */
 import { ipcMain, type WebContents } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type {
   WslMovePendingRendererRewrite,
   WslMoveRecordStoreRewrittenResult
@@ -70,12 +71,14 @@ export function registerWslMoveHandlers(
   for (const channel of WSL_MOVE_HANDLER_CHANNELS) {
     ipcMain.removeHandler(channel)
   }
-  ipcMain.handle('wslMove:listPendingRendererRewrites', (): WslMovePendingRendererRewrite[] =>
-    listPendingWslMoveRendererRewrites(getUserDataPath())
-  )
+  ipcMain.handle('wslMove:listPendingRendererRewrites', (): WslMovePendingRendererRewrite[] => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:listPendingRendererRewrites')
+    return listPendingWslMoveRendererRewrites(getUserDataPath())
+  })
   ipcMain.handle(
     'wslMove:recordStoreRewritten',
     (event: RendererEvent, request: unknown): WslMoveRecordStoreRewrittenResult => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMove:recordStoreRewritten')
       // Renderer input: anything but two strings is an unknown store.
       if (
         typeof request !== 'object' ||
@@ -100,11 +103,14 @@ export function registerWslMoveHandlers(
   )
   registerWslMoveDriverHandlers(getUserDataPath, isMainWindowRenderer, driverDeps, readSettings)
   // Kept registered so a call gets a clear refusal rather than a missing-handler error.
-  ipcMain.handle('wslMove:useProjectHereAgain', (): WslMoveUseLocallyResult => ({
-    released: false,
-    reason: 'retired',
-    detail: WSL_MOVE_USE_HERE_RETIRED_MESSAGE
-  }))
+  ipcMain.handle('wslMove:useProjectHereAgain', (): WslMoveUseLocallyResult => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:useProjectHereAgain')
+    return {
+      released: false,
+      reason: 'retired',
+      detail: WSL_MOVE_USE_HERE_RETIRED_MESSAGE
+    }
+  })
 }
 
 function registerWslMoveDriverHandlers(
@@ -136,6 +142,7 @@ function registerWslMoveDriverHandlers(
   ipcMain.handle(
     'wslMove:preview',
     async (event: RendererEvent, request: unknown): Promise<WslMovePreview> => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMove:preview')
       const parsed = parseWslMoveRequest(request)
       return (
         refuseNewMove(event) ??
@@ -146,6 +153,7 @@ function registerWslMoveDriverHandlers(
   ipcMain.handle(
     'wslMove:start',
     async (event: RendererEvent, request: unknown): Promise<WslMoveResult> => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMove:start')
       const parsed = parseWslMoveRequest(request)
       const refused = refuseNewMove(event)
       if (refused || !parsed || !driverDeps) {
@@ -161,13 +169,15 @@ function registerWslMoveDriverHandlers(
       return result
     }
   )
-  ipcMain.handle('wslMove:listUnfinished', (): WslMoveUnfinished[] =>
-    wslHostsServing() ? listUnfinishedWslMoves(getUserDataPath()) : []
-  )
+  ipcMain.handle('wslMove:listUnfinished', (): WslMoveUnfinished[] => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:listUnfinished')
+    return wslHostsServing() ? listUnfinishedWslMoves(getUserDataPath()) : []
+  })
   // The bridge cards' "is this distro registered": reg.exe only, one read per minute for all windows.
   // Serving, not new work: the cards still show in serve-only, as listUnfinished does.
-  ipcMain.handle('wslMove:distroRegistrations', (_event, request: unknown) =>
-    wslHostsServing()
+  ipcMain.handle('wslMove:distroRegistrations', (_event, request: unknown) => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:distroRegistrations')
+    return wslHostsServing()
       ? readWslBridgeDistroRegistrations({
           fresh:
             typeof request === 'object' &&
@@ -176,15 +186,22 @@ function registerWslMoveDriverHandlers(
             request.fresh === true
         })
       : null
-  )
+  })
   // The quit prompt's question; a quit now loses the run, which the next launch undoes.
-  ipcMain.handle('wslMove:isRunning', (): boolean => wslHostsGateOpen() && isAnyWslMoveRunning())
+  ipcMain.handle('wslMove:isRunning', (): boolean => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:isRunning')
+    return wslHostsGateOpen() && isAnyWslMoveRunning()
+  })
   ipcMain.handle(
     'wslMove:cancel',
-    (event: RendererEvent, distro: unknown): boolean =>
-      refuseUnlessOpen(event, wslHostsGateOpen) === null &&
-      typeof distro === 'string' &&
-      cancelWslMove(distro)
+    (event: RendererEvent, distro: unknown): boolean => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMove:cancel')
+      return (
+        refuseUnlessOpen(event, wslHostsGateOpen) === null &&
+        typeof distro === 'string' &&
+        cancelWslMove(distro)
+      )
+    }
   )
 }
 

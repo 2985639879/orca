@@ -7,6 +7,7 @@ import { getRepoKind } from '../../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { AppState } from '../../../types'
 import { mapReposForWorktreeRefresh } from './worktree-refresh-pool'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /** Runtime repos list through their host's catalog refresh. */
 export function refreshChangedNonRuntimeRepoWorktrees(
@@ -19,7 +20,9 @@ export function refreshChangedNonRuntimeRepoWorktrees(
   const changed = state.repos.filter(
     (repo) =>
       knownKinds.get(getRepoHostIdentity(repo)) !== getRepoKind(repo) &&
-      parseExecutionHostId(getRepoExecutionHostId(repo))?.kind !== 'runtime'
+      (isWindowsRemoteClient()
+        ? parseExecutionHostId(getRepoExecutionHostId(repo))?.kind === 'runtime'
+        : parseExecutionHostId(getRepoExecutionHostId(repo))?.kind !== 'runtime')
   )
   void mapReposForWorktreeRefresh(changed, (repo) =>
     state.fetchWorktrees(repo.id, { executionHostId: getRepoExecutionHostId(repo) })

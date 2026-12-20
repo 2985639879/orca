@@ -8,7 +8,6 @@ import { normalizeNativeChatAppearanceSettings } from '../../../../../shared/nat
 import type { StateCreator } from 'zustand'
 import { assertWindowsServerIsLinux, isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { AppState } from '../../types'
-import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { toast } from 'sonner'
 import {
@@ -24,10 +23,6 @@ import { normalizeTerminalCustomThemes } from '../../../../../shared/terminal-th
 import { normalizeTaskProviderSettings } from '../../../../../shared/work-items/task-providers'
 import { normalizeOpenInApplications } from '../../../../../shared/editor/launch/open-in-applications'
 import { createSettingsSearchState, type SettingsSearchState } from './settings-search-state'
-import {
-  hasCompleteRuntimeStatusCoverage,
-  isRuntimeCatalogListingStale
-} from '../runtime-status/runtime-status-hydration'
 import { normalizeDisabledTuiAgents } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { sanitizeAgentLaunchProfileUpdates } from '../../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { bumpProviderRuntimeSessionGeneration } from '@/runtime/hosts/observations/provider-runtime-context'
@@ -196,11 +191,7 @@ async function verifyRuntimeEnvironmentReachable(environmentId: string | null): 
   markRuntimeEnvironmentCompatible(environmentId, status)
 }
 
-export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> = (
-  set,
-  get,
-  store
-) => ({
+export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> = (set, get) => ({
   settings: null,
   worktreeVisibilityDefaultsByHost: {},
   worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId: null,

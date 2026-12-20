@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/index'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { getWindowsPathAccess } from '@/lib/files/os-open/windows-path-access'
 import { browseRuntimeServerDirectory } from '@/runtime/files/reads/runtime-server-directory-browser'
 import {
@@ -42,6 +43,9 @@ export async function launchAddProjectMenuAction({
 
   const parsedHost = parseExecutionHostId(hostId)
   if (parsedHost?.kind === 'local') {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const paths = await window.api.repos.pickFolders()
     if (paths.length === 0) {
       return
@@ -57,7 +61,9 @@ export async function launchAddProjectMenuAction({
 
   if (parsedHost?.kind === 'runtime') {
     const runtimeEnvironments = useAppStore.getState().runtimeEnvironments
-    const wslAccess = getWindowsPathAccess(hostId, runtimeEnvironments)
+    const wslAccess = isWindowsRemoteClient()
+      ? undefined
+      : getWindowsPathAccess(hostId, runtimeEnvironments)
     if (wslAccess) {
       let windowsDriveRefusal: WslHostWindowsDriveRefusal | null = null
       const linuxPath = await pickWslHostFolder(wslAccess, {

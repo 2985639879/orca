@@ -1,5 +1,8 @@
 import type { RendererStatusPublication } from '../../shared/agent-status/renderer-status-publication'
-import { assertLocalRuntimeAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
+import {
+  assertWindowsRemoteExecutionChannelAllowed,
+  assertWindowsRemoteRuntimeIpcAllowed
+} from '../../shared/remote-runtime/windows-remote-client-policy'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type {
@@ -48,12 +51,14 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
 
   // The window's wake shares the runtime's single VM wake path with its sleep's suspend.
   replaceHandler('ephemeralVm:resumeWorkspace', async (_event, args: { workspaceId: string }) => {
+    assertWindowsRemoteExecutionChannelAllowed('ephemeralVm:resumeWorkspace')
     const { toWorkspaceLifecycleResult } =
       await import('../ephemeral-vm/workspace-lifecycle-result')
     return toWorkspaceLifecycleResult(() => runtime.wakeWorkspaceVm(args.workspaceId))
   })
   // Suspend VM with nothing open; a workspace with open panels sleeps, which suspends it after.
   replaceHandler('ephemeralVm:suspendWorkspace', async (_event, args: { workspaceId: string }) => {
+    assertWindowsRemoteExecutionChannelAllowed('ephemeralVm:suspendWorkspace')
     const { toWorkspaceLifecycleResult } =
       await import('../ephemeral-vm/workspace-lifecycle-result')
     return toWorkspaceLifecycleResult(async () => {
@@ -155,7 +160,7 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
         orchestration?: { contractVersion: number; requestId: string }
       }
     ): Promise<RuntimeRpcResponse<unknown>> => {
-      assertLocalRuntimeAllowed()
+      assertWindowsRemoteRuntimeIpcAllowed(args)
       if (event.senderFrame !== event.sender.mainFrame) {
         throw new Error('Runtime RPC call must originate from the current main frame')
       }
@@ -202,7 +207,7 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
       event,
       args: { subscriptionId: string; method: string; params?: unknown }
     ): { subscribed: boolean } => {
-      assertLocalRuntimeAllowed()
+      assertWindowsRemoteRuntimeIpcAllowed(args)
       if (event.senderFrame !== event.sender.mainFrame) {
         throw new Error('Runtime subscription must originate from the current main frame')
       }

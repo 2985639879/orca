@@ -38,6 +38,7 @@ import { reconcileManagedOrcadSshTargets } from '../../persistence/migrating-orc
 import { installOrcadMigrationScrollbackRetention } from '../../persistence/migrating-orcad-catalog/terminal-history/orcad-migration-scrollback-retention-wiring'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { RegisterSshRequest } from './ssh-application-requests'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 
 /**
  * The single SSH target/connection/forward/relay owner. Native effects come from the installed
@@ -70,6 +71,7 @@ export async function startSshApplication({
   setSshStartupReady(ready)
   const handle: RegisterSshRequest = (channel, operation) =>
     register(channel, async (args) => {
+      assertWindowsRemoteExecutionChannelAllowed(channel)
       await ready
       return operation(args)
     })

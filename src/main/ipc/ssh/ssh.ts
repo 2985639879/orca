@@ -26,6 +26,7 @@ import { SSH_APPLICATION_REQUESTS } from '../../ssh/application/ssh-application-
 import { startSshApplication } from '../../ssh/application/ssh-application'
 import { setSshDesktopHost } from '../../ssh/application/ssh-desktop-host'
 import { createElectronSshDesktopHost } from './ssh-electron-desktop-host'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 
 let currentGetMainWindow: () => BrowserWindow | null = () => null
 
@@ -46,14 +47,20 @@ export async function registerSshHandlers(
   ipcMain.removeHandler('ssh:submitCredential')
   ipcMain.handle(
     'ssh:submitCredential',
-    (_event, args: { requestId: string; value: string | null }) => submitCredential(args)
+    (_event, args: { requestId: string; value: string | null }) => {
+      assertWindowsRemoteExecutionChannelAllowed('ssh:submitCredential')
+      return submitCredential(args)
+    }
   )
   const started = startSshApplication({
     store,
     runtime,
     hostInitialization,
     register: (channel, operation) =>
-      ipcMain.handle(channel, (_event, args: unknown) => operation(args)),
+      ipcMain.handle(channel, (_event, args: unknown) => {
+        assertWindowsRemoteExecutionChannelAllowed(channel)
+        return operation(args)
+      }),
     beforeReady: () => {
       // COMPAT(legacy-relay-bridge): terminals an older Orca's relay still runs.
       installLegacyRelayBridgeApplication({
@@ -77,6 +84,7 @@ export async function registerSshHandlers(
   registerSshBrowseHandler(() => connectionManager)
   registerPlainSshTerminalHandlers((channel, listener) =>
     ipcMain.handle(channel, async (...args) => {
+      assertWindowsRemoteExecutionChannelAllowed(channel)
       await awaitSshStartupReady()
       return listener(...args)
     })

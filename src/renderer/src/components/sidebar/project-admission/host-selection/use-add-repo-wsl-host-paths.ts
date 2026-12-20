@@ -9,6 +9,7 @@ import { browseRuntimeServerDirectory } from '@/runtime/files/reads/runtime-serv
 import type { AddRepoDialogStep } from '../dialog/add-repo-dialog-types'
 import { pickWslHostFolder, type DroppedHostPath } from './add-repo-wsl-host-folder-picker'
 import type { WslHostWindowsDriveRefusal } from '../../../../../../shared/remote-runtime/wsl-hosts/wsl-host-windows-drive-refusal'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /** Prefill the host-path step from Windows drops or the folder picker for a WSL distro. */
 export function useAddRepoWslHostPaths({
@@ -74,7 +75,7 @@ export function useAddRepoWslHostPaths({
 
   const browseWslHost = useCallback(async (): Promise<void> => {
     const host = parseExecutionHostId(selectedHostId)
-    if (!access || host?.kind !== 'runtime') {
+    if (!access || host?.kind !== 'runtime' || isWindowsRemoteClient()) {
       return
     }
     const linuxPath = await pickWslHostFolder(access, {

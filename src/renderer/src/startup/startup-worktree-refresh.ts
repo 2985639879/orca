@@ -6,6 +6,7 @@ import { refreshChangedNonRuntimeRepoWorktrees } from '../store/slices/worktrees
 import type { WorktreeRefreshResult } from '../store/slices/worktrees/listing/worktree-refresh-result'
 import { timeRendererStartupStep } from './startup-diagnostics'
 import { watchRelayVouchingMachines } from '../runtime/hosts/relayed-wsl-hosts/relayed-wsl-host-vouch-reload'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 type WorktreeRefreshActions = Pick<
   StartupActions,
@@ -49,13 +50,15 @@ export async function refreshStartupWorktrees(
   }
   // The local scan reads this same list synchronously below.
   const scanRepos = useAppStore.getState().repos
-  const localRefresh = refreshHost('local')
+  const localRefresh = isWindowsRemoteClient() ? Promise.resolve() : refreshHost('local')
   let catalogsSucceeded = true
   try {
     const outcomes = await Promise.allSettled([
-      timeRendererStartupStep('owner-visibility-defaults', () =>
-        actions.awaitOwnerWorktreeVisibilityDefaultsHydration()
-      ),
+      isWindowsRemoteClient()
+        ? Promise.resolve()
+        : timeRendererStartupStep('owner-visibility-defaults', () =>
+            actions.awaitOwnerWorktreeVisibilityDefaultsHydration()
+          ),
       timeRendererStartupStep('remote-catalog-refresh', () =>
         actions.fetchReposForAllHosts({
           // Each catalog installs its host's visibility policy before this callback.
@@ -88,12 +91,14 @@ export async function refreshStartupWorktrees(
   }
   if (!isCancelled()) {
     // A paired machine that vouches for its WSL hosts only after this load lists them then.
-    watchRelayVouchingMachines(() => {
-      void actions.fetchReposForAllHosts()
-      void actions
-        .fetchProjectGroupsForAllHosts()
-        .then(() => actions.fetchFolderWorkspacesForAllHosts())
-    })
+    if (!isWindowsRemoteClient()) {
+      watchRelayVouchingMachines(() => {
+        void actions.fetchReposForAllHosts()
+        void actions
+          .fetchProjectGroupsForAllHosts()
+          .then(() => actions.fetchFolderWorkspacesForAllHosts())
+      })
+    }
     // Lineage decorates rows; it must not keep discovery feedback pending.
     // One lineage list per store: the focused store's full list, every other store's cross-machine links.
     void actions

@@ -4,6 +4,7 @@ import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { rewindHistoryIndexPastView } from './workspace-navigation-history'
 import { isAutomationsHistoryEntry } from './automations-page-location'
 import { appendAutomationsPageEntry } from './automations-page-history'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
@@ -155,6 +156,9 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
     openMobilePage: () => {
+      if (isWindowsRemoteClient()) {
+        return
+      }
       if (!isMainWindow()) {
         routeAppViewToMainWindow({ view: 'mobile' })
         return
@@ -170,6 +174,9 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeMobile
       })),
     openPluginsPage: () => {
+      if (isWindowsRemoteClient()) {
+        return
+      }
       if (!isMainWindow()) {
         routeAppViewToMainWindow({ view: 'plugins' })
         return

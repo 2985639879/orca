@@ -1,6 +1,7 @@
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 
 /**
  * Transport to a row-less source's host; a source that names no server runs on this app. The
@@ -12,5 +13,5 @@ export function taskSourceRuntimeTarget(
   const parsed = parseExecutionHostId(context?.hostId)
   return parsed?.kind === 'runtime'
     ? { kind: 'environment', environmentId: parsed.environmentId }
-    : { kind: 'local' }
+    : runtimeTargetForOwnerEnvironment(null)
 }

@@ -10,11 +10,8 @@ import { useAppStore } from '../../store/index'
 import { hydrateStartupSessionStores, loadWorkspaceLayoutStreams } from './startup-session-stores'
 import { useStartupActions } from './use-app-startup-actions'
 import { waitForNativeChatDraftsAtStartup } from '../../components/native-chat/drafts/native-chat-draft-startup'
-import { createStartupWorktreeBatch } from '../../store/slices/worktrees/listing/worktree-refresh-pool'
-import { WORKTREE_REFRESH_CONCURRENCY } from '../../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
 import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/persistence/workspace-session-host-hydration'
-import { collectWorktreeHydrationRepoIdsFromSession } from '../../lib/workspace/persistence/workspace-session-hydration-keys'
 import { hydratePersistedUIAfterStartupRead } from './startup-ui-hydration'
 import {
   logRendererStartupDiagnostic,
@@ -22,21 +19,12 @@ import {
   timeRendererStartupSyncStep
 } from '../../startup/startup-diagnostics'
 import { recoverFromDegradedStartup } from '../../startup/startup-degraded-recovery'
-import { restoreSshConnectionsForStartup } from '../../startup/startup-ssh-connection-restore'
-import { collectActiveWorkspaceSshTargetIds } from '../../startup/active-workspace-ssh-targets'
-import { publishTerminalViewAttributesAtAppStart } from '../../components/terminal-pane/appearance/terminal-view-attributes-startup'
-import { getSystemPrefersDark } from '../../lib/terminal/appearance/terminal-theme'
+import { publishWindowsRemoteStartupView } from './windows-remote-startup-view'
 import { refreshTerminalProviderSnapshotCapabilities } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-capability'
 import { collectTerminalProviderSnapshotPtyIds } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-pty-inventory'
 import { probeTerminalProviderGoneSessions } from '../../components/terminal/provider-snapshots/terminal-provider-gone-sessions'
-import {
-  getRepoExecutionHostId,
-  isOwnedSshTargetId,
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { listRuntimeSessionHostsForStartup } from './startup-runtime-session-hosts'
-import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { wslMovedSessionReadApi } from '../../store/repos/wsl-moved-local-session-rows'
 import { ensureLocalRuntimeCapabilities } from '../../runtime/hosts/capabilities/local-runtime-capabilities'
 import {
@@ -46,7 +34,17 @@ import {
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
 import { primeTerminalWebglForRestoredSession } from '../../lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
-import { verifyWindowsRemoteStartup } from './windows-remote-startup'
+import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
+import { restoreStartupSshConnections } from './windows-remote-startup-ssh'
+import { refreshStartupHydrationWorktrees } from './windows-remote-startup-session'
+import {
+  finishWindowsRemoteStartup,
+  windowsRemoteLocalBrowserProfile,
+  windowsRemoteLocalChatsEnabled,
+  windowsRemoteTerminalSnapshotCapabilitiesEnabled,
+  windowsRemoteCatalogOptions,
+  startWindowsRemoteLocalCatalogPrerequisites
+} from './windows-remote-startup-steps'
 
 /** Hydrate settings/UI/catalog/session, reconnect and restore terminals before unlocking saves. Failure boots in degraded no-save mode to protect disk state. */
 export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingState) => void): void {
@@ -88,10 +86,17 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         keybindingsPromise.catch(() => {})
         await settingsPromise
-        if (isWindowsRemoteClient() && !(await verifyWindowsRemoteStartup())) return
-        // Publish composed terminal appearance before panes mount so hidden startup PTYs can answer queries.
-        const settings = useAppStore.getState().settings
-        publishTerminalViewAttributesAtAppStart(settings, getSystemPrefersDark())
+        const id = useAppStore.getState().settings?.activeRuntimeEnvironmentId
+        if (cancelled) {
+          return
+        }
+        if (isWindowsRemoteClient() && !(await verifyRemoteStartupAtBoot(id))) {
+          return
+        }
+        if (cancelled) {
+          return
+        }
+        publishWindowsRemoteStartupView()
         // Overlap onboarding with scans. Delay browser profiles until runtime connection, since failed reads clear them.
         const onboardingPromise = timeRendererStartupStep('onboarding-get', () =>
           window.api.onboarding.get()
@@ -106,6 +111,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         runtimeHostsPromise.catch(() => {})
         const persistedUI = await persistedUIPromise
+        if (cancelled) {
+          return
+        }
         uiHydrated = timeRendererStartupSyncStep('hydrate-persisted-ui', () =>
           hydratePersistedUIAfterStartupRead({
             persistedUI,
@@ -114,21 +122,17 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           })
         )
         // Before the session read: a moved project's local rows must leave before the host's merge in.
-        // Started before the repo list too; this startup load does not prune, so it need not wait.
-        const wslMovedProjectsPromise = isWindowsRemoteClient()
-          ? Promise.resolve([])
-          : useAppStore.getState().fetchWslMovedProjects()
-        // Desktop-only read; must land before the first live host catalog so that answer can drop deleted projects.
-        const hostCatalogSeedPromise = isWindowsRemoteClient()
-          ? Promise.resolve()
-          : timeRendererStartupStep('seed-host-repo-catalogs', () =>
+        // Desktop-only reads; must land before the first live host catalog so that answer can drop deleted projects.
+        const localCatalogPrerequisites = startWindowsRemoteLocalCatalogPrerequisites({
+          fetchWslMovedProjects: () => useAppStore.getState().fetchWslMovedProjects(),
+          seedReposFromHostCatalogSnapshots: () =>
+            timeRendererStartupStep('seed-host-repo-catalogs', () =>
               useAppStore.getState().seedReposFromHostCatalogSnapshots()
             )
+        })
         // Skip remote catalogs for first paint; saved runtimes may wait a full connect timeout.
         await timeRendererStartupStep('fetch-repos-local', () =>
-          actions.fetchReposForAllHosts({
-            remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
-          })
+          actions.fetchReposForAllHosts(windowsRemoteCatalogOptions())
         )
         // Warm visible rows while project groups and workspace sessions are still loading.
         if (!cancelled && persistedUI.sidebarOpen && useAppStore.getState().repos.length > 0) {
@@ -140,20 +144,16 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         // Folder workspaces depend on projectGroups; preserve that order while session hydration overlaps.
         const localCatalogChain = (async () => {
           await timeRendererStartupStep('fetch-project-groups-local', () =>
-            actions.fetchProjectGroupsForAllHosts({
-              remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
-            })
+            actions.fetchProjectGroupsForAllHosts(windowsRemoteCatalogOptions())
           )
           await timeRendererStartupStep('fetch-folder-workspaces-local', () =>
-            actions.fetchFolderWorkspacesForAllHosts({
-              remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
-            })
+            actions.fetchFolderWorkspacesForAllHosts(windowsRemoteCatalogOptions())
           )
         })()
         const sessionReadPromise = Promise.all([
           runtimeHostsPromise,
-          wslMovedProjectsPromise,
-          hostCatalogSeedPromise
+          localCatalogPrerequisites.wslMoved,
+          localCatalogPrerequisites.hostCatalogSeed
         ]).then(([startupRuntimeHosts]) =>
           // Restore cached runtime-host partitions without network waits; skip unreadable ones.
           timeRendererStartupStep('session-get', () =>
@@ -180,28 +180,7 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           if (!cancelled && restoreExplorer && sessionRead.session.activeWorktreeId) {
             FileExplorer.preload()
           }
-          const hydrationRepoIds = collectWorktreeHydrationRepoIdsFromSession(
-            sessionRead.session,
-            sessionRead.runtimeHostIdByWorkspaceSessionKey
-          )
-          const hydrationRepoIdSet = new Set(hydrationRepoIds)
-          const hydrationRepos = useAppStore.getState().repos.filter(
-            (repo) =>
-              hydrationRepoIdSet.has(repo.id) &&
-              // Disconnected SSH restores local metadata; only runtime-owned repos need placeholders.
-              parseExecutionHostId(getRepoExecutionHostId(repo))?.kind !== 'runtime'
-          )
-          const waitForStartupBatch = createStartupWorktreeBatch(hydrationRepos.length)
-          await gitEnvironmentPromise
-          await timeRendererStartupStep('fetch-hydration-worktrees', () =>
-            mapWithConcurrency(hydrationRepos, WORKTREE_REFRESH_CONCURRENCY, (repo) =>
-              actions.fetchWorktrees(repo.id, {
-                executionHostId: getRepoExecutionHostId(repo),
-                waitForStartupBatch
-              })
-            )
-          )
-          return sessionRead
+          return refreshStartupHydrationWorktrees({ sessionRead, gitEnvironmentPromise, actions })
         })
         const layoutStreamsPromise = loadWorkspaceLayoutStreams()
         // Settle hydration writers before recovery so no late writer mutates recovered state.
@@ -244,61 +223,58 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
             actions.fetchBrowserSessionProfiles()
           ).catch(() => {})
           // Why: local and SSH tabs use this desktop's profiles even when Settings shows a paired server.
-          void actions.fetchBrowserSessionProfiles(LOCAL_EXECUTION_HOST_ID)
+          windowsRemoteLocalBrowserProfile(actions, LOCAL_EXECUTION_HOST_ID)
           const onboardingState = await onboardingPromise
-          if (!cancelled) {
-            onOnboardingLoadedRef.current(onboardingState)
+          if (cancelled) {
+            return
           }
+          onOnboardingLoadedRef.current(onboardingState)
 
           // Reconnect SSH before PTY attach; defer passphrase targets to focus. Never dial runtime-owned targets here: ssh.connect would dispose the runtime’s relay.
-          const connectionIds = (sessionRead.session.activeConnectionIdsAtShutdown ?? []).filter(
-            (targetId) => !isOwnedSshTargetId(targetId)
-          )
-          if (connectionIds.length > 0) {
-            try {
-              // Await only targets needed for immediately mounted panes; dead background hosts must not stall local restoration.
-              const blockingConnectionIds = collectActiveWorkspaceSshTargetIds(
-                useAppStore.getState()
-              )
-              const { registeredEnvironmentIds } = await runtimeHostsPromise
-              await restoreSshConnectionsForStartup({
-                connectionIds,
-                blockingConnectionIds,
-                registeredEnvironmentIds,
-                setDeferredSshReconnectTargets: actions.setDeferredSshReconnectTargets,
-                removeDeferredSshReconnectTarget: actions.removeDeferredSshReconnectTarget,
-                publishSshConnectionState: actions.setSshConnectionState
-              })
-            } catch (err) {
-              console.warn('SSH startup reconnect failed:', err)
-            }
-          } else {
-            logRendererStartupDiagnostic('ssh-reconnect-skipped', { connectionIds: 0 })
+          await restoreStartupSshConnections({ sessionRead, runtimeHostsPromise, actions })
+          if (cancelled) {
+            return
           }
-
+          const windowsRemote = isWindowsRemoteClient()
           // prepare-terminal-startup-restoration already fenced first-window services; main also awaits them here.
           await timeRendererStartupStep('recover-legacy-worker-terminals-pre-reconnect', () =>
             window.api.app.recoverLegacyWorkerTerminalsForRendererStartup()
           )
           const restoredPtyIds = collectTerminalProviderSnapshotPtyIds(useAppStore.getState())
           // Unawaited: liveness answers only widen parking later and must never delay reconnect.
-          void probeTerminalProviderGoneSessions(restoredPtyIds)
-          await timeRendererStartupStep('terminal-provider-snapshot-capabilities', () =>
-            refreshTerminalProviderSnapshotCapabilities(restoredPtyIds)
-          )
+          if (!windowsRemote) {
+            void probeTerminalProviderGoneSessions(restoredPtyIds)
+          }
+          if (windowsRemoteTerminalSnapshotCapabilitiesEnabled()) {
+            await timeRendererStartupStep('terminal-provider-snapshot-capabilities', () =>
+              refreshTerminalProviderSnapshotCapabilities(restoredPtyIds)
+            )
+          }
+          if (cancelled) {
+            return
+          }
           reconnectStarted = true
           await timeRendererStartupStep('reconnect-terminals', () =>
             actions.reconnectPersistedTerminals(abortController.signal)
           )
+          if (cancelled) {
+            return
+          }
           await timeRendererStartupStep('recover-legacy-worker-terminals-post-reconnect', () =>
             window.api.app.recoverLegacyWorkerTerminalsForRendererStartup({ afterReconnect: true })
           )
-          if (!isWindowsRemoteClient()) {
+          if (cancelled) {
+            return
+          }
+          if (windowsRemoteLocalChatsEnabled()) {
             await restoreLocalStructuredChatsAtStartup(useAppStore.getState().settings, (restore) =>
               timeRendererStartupStep('project-structured-session-tabs', restore)
             )
           }
           if (cancelled) {
+            return
+          }
+          if (finishWindowsRemoteStartup(actions, startupStartedAt)) {
             return
           }
           // After reconnect publishes PTY IDs, re-offer stale Codex accounts even for tabs that never mount.
@@ -326,15 +302,22 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           })
         }
       } catch (error) {
-        await recoverFromDegradedStartup({
-          error,
-          uiHydrated,
-          reconnectStarted,
-          isCancelled: () => cancelled,
-          hydratePersistedUI: actions.hydratePersistedUI,
-          reconnectPersistedTerminals: actions.reconnectPersistedTerminals,
-          abortSignal: abortController.signal
-        })
+        if (isWindowsRemoteClient()) {
+          if (!cancelled) {
+            console.error('[startup] Windows remote startup failed:', error)
+            actions.setHydrationSucceeded(false)
+          }
+        } else {
+          await recoverFromDegradedStartup({
+            error,
+            uiHydrated,
+            reconnectStarted,
+            isCancelled: () => cancelled,
+            hydratePersistedUI: actions.hydratePersistedUI,
+            reconnectPersistedTerminals: actions.reconnectPersistedTerminals,
+            abortSignal: abortController.signal
+          })
+        }
       }
       void actions.initGitHubCache()
     })()

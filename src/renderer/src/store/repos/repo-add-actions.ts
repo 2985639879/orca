@@ -6,7 +6,7 @@ import { getRepoKind, isGitRepoKind } from '../../../../shared/repository/repo-k
 import { getRepoHostIdentity } from '../../../../shared/repository/repo-host-identity'
 import { callRuntimeRpc } from '../../runtime/rpc/calls/runtime-rpc-call'
 import { runtimeTargetForOwnerEnvironment } from '../../runtime/rpc/targets/runtime-client-target'
-import { defaultCreationHost } from '@/runtime/hosts/selection/default-creation-host'
+import { tryDefaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { markOnboardingProjectAdded } from '@/components/onboarding/onboarding-project-checklist'
 import { translate } from '@/i18n/i18n'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
@@ -33,6 +33,7 @@ import { showWslHostWindowsDriveRefusal } from '@/lib/workspace/creation/wsl-hos
 import { selectWslHostEnvironmentUnavailableReason } from '@/runtime/hosts/wsl/wsl-host-connect-gate'
 import { oneClickAddHost, pickDefaultWslHostFolder } from './pick-default-wsl-host-folder'
 import { showAddProjectFailure } from './wsl-host-ready-for-add'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function createRepoAddActions(
   set: Parameters<StateCreator<AppState>>[0],
@@ -45,7 +46,10 @@ export function createRepoAddActions(
         const target =
           options && 'runtimeEnvironmentId' in options
             ? runtimeTargetForOwnerEnvironment(options.runtimeEnvironmentId ?? null)
-            : defaultCreationHost(get().settings)
+            : tryDefaultScopeHost(get().settings)
+        if (!target || (isWindowsRemoteClient() && target.kind === 'local')) {
+          throw new Error('Pair a Linux Orca server before adding a project')
+        }
         const displayName = options?.displayName?.trim() || undefined
         let repo: Repo
         try {
@@ -189,12 +193,20 @@ export function createRepoAddActions(
       // Why: the OS folder picker adds a new project on the default host; there is no row yet.
       const state = get()
       const { settings, runtimeEnvironments } = state
-      const target = defaultCreationHost(settings)
+      const target = tryDefaultScopeHost(settings)
+      if (!target) {
+        toast.error(
+          translate('auto.store.slices.repos.pairBeforeAdd', 'Pair a Linux Orca server first')
+        )
+        return null
+      }
       const unavailable = selectWslHostEnvironmentUnavailableReason(state)
-      const host = oneClickAddHost(target, settings, runtimeEnvironments, {
-        connect: unavailable === null,
-        statuses: state.wslHostStatuses
-      })
+      const host = isWindowsRemoteClient()
+        ? null
+        : oneClickAddHost(target, settings, runtimeEnvironments, {
+            connect: unavailable === null,
+            statuses: state.wslHostStatuses
+          })
       if (host) {
         // Why: Windows' picker reaches a WSL host's distro; add its Linux path on that host (#63243).
         let picked: Awaited<ReturnType<typeof pickDefaultWslHostFolder>>
@@ -232,6 +244,9 @@ export function createRepoAddActions(
         )
         return null
       }
+      if (isWindowsRemoteClient()) {
+        return null
+      }
       const path = await window.api.repos.pickFolder()
       if (!path) {
         return null
@@ -253,7 +268,9 @@ export function createRepoAddActions(
             ? undefined
             : options.runtimeEnvironmentId
               ? toRuntimeExecutionHostId(options.runtimeEnvironmentId)
-              : LOCAL_EXECUTION_HOST_ID
+              : isWindowsRemoteClient()
+                ? getRepoExecutionHostId(repo)
+                : LOCAL_EXECUTION_HOST_ID
         await get().fetchWorktrees(repo.id, executionHostId ? { executionHostId } : undefined)
         const folderWorktree = selectWorktreesByRepo(get())[repo.id]?.find(
           (worktree) => executionHostId === undefined || worktree.hostId === executionHostId
@@ -270,7 +287,7 @@ export function createRepoAddActions(
             store: get(),
             onboarding: onboardingBeforeAdd,
             hasExistingProject: hadProjectBeforeAdd,
-            executionHostId: executionHostId ?? LOCAL_EXECUTION_HOST_ID
+            executionHostId: executionHostId ?? getRepoExecutionHostId(repo)
           })
           await revealOnboardingFolderWithAgentLaunch({
             worktreeId: folderWorktree.id,

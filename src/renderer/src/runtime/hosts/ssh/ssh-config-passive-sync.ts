@@ -1,4 +1,5 @@
 import { useAppStore } from '../../../store/index'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 // Why: launch, the hosts menu and Settings → SSH can all ask within a second; one sync covers them.
 const SSH_CONFIG_SYNC_MIN_INTERVAL_MS = 10_000
@@ -10,6 +11,9 @@ let metadataRefreshPending = false
 
 /** Sync ~/.ssh/config without reAdopt so deleted hosts stay deleted; passive triggers keep menus fresh without opening SSH settings. */
 export function syncSshConfigTargetsPassively(): Promise<void> {
+  if (isWindowsRemoteClient()) {
+    return Promise.resolve()
+  }
   if (inFlight) {
     return inFlight
   }

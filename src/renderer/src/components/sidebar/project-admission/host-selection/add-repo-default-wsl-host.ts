@@ -3,6 +3,7 @@ import { sameWslDistroName } from '../../../../../../shared/file-access/windows-
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { SidebarHostOption } from '../../worktree-list/controls/sidebar-host-options'
 import { canSelectAddRepoHost } from './add-repo-host-availability'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /**
  * The WSL host Add project opens on when this computer is focused and the Windows runtime default
@@ -14,6 +15,9 @@ export function defaultWslHostForAddProject(
   focusedHost: Pick<SidebarHostOption, 'id'> | undefined,
   isWindowsDesktop: boolean
 ): SidebarHostOption | undefined {
+  if (isWindowsRemoteClient()) {
+    return undefined
+  }
   const distro = windowsRuntimeDefaultWslDistro(settings, focusedHost?.id, isWindowsDesktop)
   if (!distro) {
     return undefined

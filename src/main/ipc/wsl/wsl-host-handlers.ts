@@ -6,6 +6,7 @@ import {
 import { WSL_HOST_HANDLER_CHANNELS } from './wsl-host-handler-channels'
 export { WSL_HOST_HANDLER_CHANNELS } from './wsl-host-handler-channels'
 import { ipcMain } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-abort'
 import { noteWslHostUserAction } from '../../wsl/host-lifecycle/wsl-host-user-actions'
 import type {
@@ -228,6 +229,7 @@ export async function registerWslHostHandlers(args: WslHostHandlerArgs): Promise
   })()
   const handle: typeof ipcMain.handle = (channel, listener) =>
     ipcMain.handle(channel, async (...params) => {
+      assertWindowsRemoteExecutionChannelAllowed(channel)
       await ready
       return listener(...params)
     })

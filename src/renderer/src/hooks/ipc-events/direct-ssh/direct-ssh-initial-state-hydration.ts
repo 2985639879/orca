@@ -1,5 +1,6 @@
 import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import { useAppStore } from '../../../store/index'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 // Bound parallel probes so one 30s SSH timeout cannot serialize the target list or flood IPC with an unbounded burst.
 const HYDRATION_FANOUT = 4
@@ -11,6 +12,9 @@ export async function hydrateDirectSshInitialState(
   /** Every saved target, including ones that never publish a state. */
   onTargetsListed?: (targetIds: string[]) => void
 ): Promise<void> {
+  if (isWindowsRemoteClient()) {
+    return
+  }
   try {
     const targets = await window.api.ssh.listTargets()
     if (isStopped()) {

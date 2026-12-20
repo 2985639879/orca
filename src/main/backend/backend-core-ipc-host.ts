@@ -6,6 +6,7 @@ import {
   type BackendRuntimeCoreIpcNotifyParams
 } from '../../shared/backend/backend-runtime-contract'
 import type { IpcHandleListener, IpcHandleRegistrar } from '../ipc/lazy-ipc-handle-group'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 import type { AgentHookIpcRegistrar } from '../ipc/agent-hooks/agent-hooks'
 import type { AgentStatusNotifyListener } from '../ipc/agent-hooks/agent-pane-authority-ipc'
 
@@ -143,11 +144,12 @@ export function registerLazyBackendIpcGroup(
     return fn(event, ...args)
   }
   for (const channel of channels) {
-    registrar.handle(channel, (event, ...args) =>
-      loaded
+    registrar.handle(channel, (event, ...args) => {
+      assertWindowsRemoteExecutionChannelAllowed(channel)
+      return loaded
         ? run(loaded, channel, event, args)
         : ensureLoaded().then((handlers) => run(handlers, channel, event, args))
-    )
+    })
   }
 }
 
@@ -218,6 +220,7 @@ export function createBackendCoreIpcHost(options?: {
       if (!ALLOWED_CORE_IPC_CHANNELS.has(params.channel)) {
         throw new Error(`Core IPC channel is not allow-listed: ${params.channel}`)
       }
+      assertWindowsRemoteExecutionChannelAllowed(params.channel)
       const handler = handlers.get(params.channel)
       if (!handler) {
         throw new Error(`Backend core IPC handler is not registered: ${params.channel}`)

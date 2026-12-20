@@ -1,4 +1,5 @@
 import type { RuntimeCapability } from '../../../../../shared/remote-runtime/protocol/protocol-version'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 type LocalRuntimeCapabilityObservation =
   | { state: 'unlearned' | 'pending' | 'unavailable' }
@@ -92,6 +93,10 @@ function startLocalRuntimeCapabilityProbe(): ReturnType<typeof window.api.runtim
 }
 
 export function refreshLocalRuntimeCapabilities(): Promise<readonly RuntimeCapability[]> {
+  if (isWindowsRemoteClient()) {
+    publish({ state: 'unavailable' })
+    return Promise.resolve([])
+  }
   refreshPromise ??= startLocalRuntimeCapabilityProbe()
     .then((status) => {
       if (typeof status.gitBashAvailable === 'boolean') {

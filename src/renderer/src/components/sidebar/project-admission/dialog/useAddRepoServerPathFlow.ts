@@ -24,6 +24,7 @@ import { getWindowsPathAccess } from '@/lib/files/os-open/windows-path-access'
 import type { AddRepoPathOptions } from '@/store/repos/repo-state'
 import { addRepoBusyLabels } from './add-repo-busy-labels'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 type ShowNestedRepoReview = (args: {
   scan: NestedRepoScanResult
@@ -101,7 +102,7 @@ export function useAddRepoServerPathFlow({
   const handleAddServerPath = useCallback(
     async (kind: 'git' | 'folder'): Promise<void> => {
       const path = serverPath.trim()
-      if (!path) {
+      if (!path || (isWindowsRemoteClient() && !activeRuntimeEnvironmentId)) {
         return
       }
       // A WSL host refuses /mnt/<drive> up front, before a slow drvfs scan; the host re-checks by mount.

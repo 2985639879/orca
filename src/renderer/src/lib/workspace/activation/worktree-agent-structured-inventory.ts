@@ -1,6 +1,7 @@
 import type { RuntimeMobileSessionTabsResult } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { worktreeIdsEqual } from '../../../../../shared/worktree/id'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export type StructuredActivationInventory = {
   snapshot: RuntimeMobileSessionTabsResult
@@ -10,7 +11,7 @@ export type StructuredActivationInventory = {
 export async function readWorktreeStructuredActivationInventory(
   worktreeId: string
 ): Promise<false | StructuredActivationInventory> {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || isWindowsRemoteClient()) {
     return false
   }
   const response = await window.api.runtime.call({

@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 type PluginsEntrySettings = Partial<Pick<GlobalSettings, 'showPluginsButton'>> | null
 
@@ -8,5 +9,5 @@ export function shouldShowPluginsRailPage(
   settings: PluginsEntrySettings | undefined,
   webClient = isWebClientLocation()
 ): boolean {
-  return settings?.showPluginsButton === true && !webClient
+  return settings?.showPluginsButton === true && !webClient && !isWindowsRemoteClient()
 }

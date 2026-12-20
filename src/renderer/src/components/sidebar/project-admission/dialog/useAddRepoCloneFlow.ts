@@ -6,6 +6,7 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { getCloneDestinationAutoFill } from '../create/clone-defaults'
 import type { AddRepoDialogStep } from './add-repo-dialog-types'
 import { translate } from '@/i18n/i18n'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { upsertAddedRepoWithProjectHostSetup } from '../completion/add-repo-store-upsert'
 import {
@@ -128,7 +129,7 @@ export function useAddRepoCloneFlow({
   )
 
   const handlePickDestination = useCallback(async (): Promise<void> => {
-    if (activeRuntimeEnvironmentId?.trim()) {
+    if (activeRuntimeEnvironmentId?.trim() || isWindowsRemoteClient()) {
       // Native folder pickers return client-local paths; remote clone destinations must name paths on their host.
       toast.error(
         translate(

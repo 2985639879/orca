@@ -3,6 +3,8 @@ import { normalizeExplorerDisplayRootByWorktree } from '../../../../../shared/fi
 import type { AppState } from '../../types'
 import type { PersistedTrustedOrcaHooks } from '../../../../../shared/workspace-setup/orca-yaml-hook-types'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { sanitizeWindowsRemoteView } from '@/lib/workspace/ownership/windows-remote-view'
 import type {
   TopLevelView,
   VisibleWorkspaceHostIds
@@ -140,6 +142,9 @@ export function sanitizeHydratedActiveView(
   // Why: a paired web client reads the desktop's last view, but plugins run only in the desktop app.
   if (value === 'plugins' && webClient) {
     return 'terminal'
+  }
+  if (isWindowsRemoteClient()) {
+    return sanitizeWindowsRemoteView(value)
   }
   return value
 }

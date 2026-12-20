@@ -2,15 +2,18 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { taskSourceRuntimeTarget } from '../../../lib/work-items/task-source-runtime-target'
 
 type DefaultHostSettings = Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
 
 function readDefaultHost(settings: DefaultHostSettings): RuntimeClientTarget {
-  return (
-    ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(settings)) ?? { kind: 'local' }
-  )
+  const target = ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(settings))
+  if (target?.kind === 'environment' || !isWindowsRemoteClient()) {
+    return target ?? { kind: 'local' }
+  }
+  throw new Error('Pair a Linux Orca server before choosing a project host')
 }
 
 /**
@@ -27,6 +30,14 @@ export function defaultCreationHost(settings: DefaultHostSettings): RuntimeClien
  */
 export function defaultScopeHost(settings: DefaultHostSettings): RuntimeClientTarget {
   return readDefaultHost(settings)
+}
+
+export function tryDefaultScopeHost(settings: DefaultHostSettings): RuntimeClientTarget | null {
+  try {
+    return defaultScopeHost(settings)
+  } catch {
+    return null
+  }
 }
 
 /** "No source chosen yet": a row-less source that runs on the default scope host. */

@@ -17,6 +17,7 @@ import {
   SettingsProjectHostPicker,
   SettingsSingleHostBadge
 } from '../host-scope/SettingsProjectHostPicker'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function renderSettingsHeaderHostPicker(context: SettingsRenderContext): React.ReactNode {
   const { model, view } = context
@@ -48,12 +49,15 @@ export function renderSettingsHeaderHostPicker(context: SettingsRenderContext): 
             }
             const parsed = parseExecutionHostId(setup.hostId)
             if (parsed?.kind === 'local') {
-              model.setSettingsHostChoice({ kind: 'local' })
+              if (isWindowsRemoteClient()) {
+                return
+              }
+              model.onSettingsHostChoice({ kind: 'local' })
             } else if (
               parsed?.kind === 'runtime' &&
               model.runtimeEnvironments.some((env) => env.id === parsed.environmentId)
             ) {
-              model.setSettingsHostChoice({
+              model.onSettingsHostChoice({
                 kind: 'environment',
                 environmentId: parsed.environmentId
               })
@@ -86,7 +90,7 @@ export function renderSettingsHeaderHostPicker(context: SettingsRenderContext): 
     <SettingsHostScopePicker
       scope={model.settingsHostScope}
       environments={model.runtimeEnvironments}
-      onChoose={model.setSettingsHostChoice}
+      onChoose={model.onSettingsHostChoice}
     />
   ) : null
 }

@@ -5,6 +5,7 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { getRuntimeSshAccess } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 async function listPairedRuntimeEnvironmentsForStartup() {
   try {
@@ -16,7 +17,7 @@ async function listPairedRuntimeEnvironmentsForStartup() {
 }
 
 async function listSharedWorkspaceHostEnvironmentIdsForStartup(): Promise<string[]> {
-  if (isPairedWebClientWindow() || !window.api.sharedBotHosts?.list) {
+  if (isPairedWebClientWindow() || isWindowsRemoteClient() || !window.api.sharedBotHosts?.list) {
     return []
   }
   try {

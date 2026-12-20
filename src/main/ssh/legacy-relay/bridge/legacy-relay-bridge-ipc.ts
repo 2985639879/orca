@@ -8,6 +8,10 @@ import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { LEGACY_RELAY_BRIDGE_CHANNELS as CHANNELS } from '../../../../shared/remote-runtime/relay/legacy-relay-bridge-contract'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import {
+  assertWindowsRemoteExecutionChannelAllowed,
+  isWindowsRemoteClient
+} from '../../../../shared/remote-runtime/windows-remote-client-policy'
+import {
   isLegacyRelayBridgedPty,
   loadedLegacyRelayBridge,
   loadLegacyRelayBridge,
@@ -57,11 +61,12 @@ export function registerLegacyRelayBridgeIpc(args: {
   ]) {
     ipcMain.removeAllListeners(channel)
   }
-  ipcMain.handle(
-    CHANNELS.listPanes,
-    () => loadedLegacyRelayBridge()?.legacyRelayBridgedPanes() ?? []
-  )
+  ipcMain.handle(CHANNELS.listPanes, () => {
+    assertWindowsRemoteExecutionChannelAllowed(CHANNELS.listPanes)
+    return loadedLegacyRelayBridge()?.legacyRelayBridgedPanes() ?? []
+  })
   ipcMain.handle(CHANNELS.attach, async (_event, payload: unknown) => {
+    assertWindowsRemoteExecutionChannelAllowed(CHANNELS.attach)
     const args = AttachArgsSchema.safeParse(payload)
     if (!args.success) {
       return { status: 'not-bridged' }
@@ -76,6 +81,7 @@ export function registerLegacyRelayBridgeIpc(args: {
     return result
   })
   ipcMain.handle(CHANNELS.close, async (_event, payload: unknown) => {
+    assertWindowsRemoteExecutionChannelAllowed(CHANNELS.close)
     const args = PaneArgsSchema.safeParse(payload)
     if (!args.success) {
       return { status: 'not-bridged' }
@@ -87,12 +93,18 @@ export function registerLegacyRelayBridgeIpc(args: {
     return closeLegacyRelayPane(args.data.ptyId)
   })
   ipcMain.on(CHANNELS.write, (_event, payload: unknown) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const args = WriteArgsSchema.safeParse(payload)
     if (args.success) {
       loadedLegacyRelayBridge()?.writeLegacyRelayPane(args.data.ptyId, args.data.data)
     }
   })
   ipcMain.on(CHANNELS.resize, (_event, payload: unknown) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const args = ResizeArgsSchema.safeParse(payload)
     if (args.success) {
       loadedLegacyRelayBridge()?.resizeLegacyRelayPane(
@@ -104,12 +116,18 @@ export function registerLegacyRelayBridgeIpc(args: {
     }
   })
   ipcMain.on(CHANNELS.setOutputPaused, (_event, payload: unknown) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const args = PausedArgsSchema.safeParse(payload)
     if (args.success) {
       setLegacyRelayOutputPaused(args.data.ptyId, args.data.paused, args.data.replayNeeded)
     }
   })
   ipcMain.on(CHANNELS.detach, (_event, payload: unknown) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     const args = DetachArgsSchema.safeParse(payload)
     if (args.success) {
       loadedLegacyRelayBridge()?.detachLegacyRelayPane(args.data.ptyId, args.data.acquisitionId)

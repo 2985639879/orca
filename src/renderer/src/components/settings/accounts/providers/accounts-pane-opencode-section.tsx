@@ -11,8 +11,19 @@ import { DebouncedSettingsTextInput } from '../../form-controls/DebouncedSetting
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 import { OpenCodeGoCredentials } from '../usage/accounts-pane-opencode-credentials'
 
+export type OpenCodeAccountsSectionModel = Pick<
+  AccountsPaneSectionModel,
+  | 'isRemoteAccountScope'
+  | 'openCodeConfigured'
+  | 'openCodeUsage'
+  | 'recordFeatureInteraction'
+  | 'recordOpenCodeSettingEdit'
+  | 'settings'
+  | 'updateSettings'
+>
+
 export function renderOpenCodeAccountsSection(
-  model: AccountsPaneSectionModel,
+  model: OpenCodeAccountsSectionModel,
   t: Translate = translate
 ): React.JSX.Element {
   const { recordFeatureInteraction, recordOpenCodeSettingEdit, settings, updateSettings } = model
@@ -70,7 +81,7 @@ export function renderOpenCodeAccountsSection(
                   'auth=…; __Host-console_session=…'
                 )}
                 spellCheck={false}
-                className="flex-1 text-xs"
+                className="flex-1"
               />
               {settings.opencodeSessionCookie && (
                 <Button
@@ -80,7 +91,7 @@ export function renderOpenCodeAccountsSection(
                     recordFeatureInteraction('usage-tracking')
                     updateSettings({ opencodeSessionCookie: '' })
                   }}
-                  className="h-7 shrink-0 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 shrink-0"
                 >
                   {t('auto.components.settings.AccountsPane.b398b834c9', 'Clear')}
                 </Button>
@@ -130,7 +141,7 @@ export function renderOpenCodeAccountsSection(
                   'wrk_… (leave blank for automatic lookup)'
                 )}
                 spellCheck={false}
-                className="flex-1 text-xs"
+                className="flex-1"
               />
               {settings.opencodeWorkspaceId && (
                 <Button
@@ -140,7 +151,7 @@ export function renderOpenCodeAccountsSection(
                     recordFeatureInteraction('usage-tracking')
                     updateSettings({ opencodeWorkspaceId: '' })
                   }}
-                  className="h-7 shrink-0 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-7 shrink-0"
                 >
                   {t('auto.components.settings.AccountsPane.b398b834c9', 'Clear')}
                 </Button>

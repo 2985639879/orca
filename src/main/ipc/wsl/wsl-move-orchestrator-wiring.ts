@@ -4,6 +4,7 @@
  * Automatic starts also stop when ORCA_WSL_MOVE_AUTO=0; explicit user actions still run.
  */
 import { app, ipcMain, type WebContents } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import {
   WSL_MOVE_CUTOVER_PHASES,
   wslMoveJournalKey
@@ -220,6 +221,7 @@ export function registerWslMoveOrchestrator(
   // Not setting-gated: a move already in flight when the setting turns off stays visible.
   // Null before construction or while the sidecar is unread: the first full publish is the snapshot.
   ipcMain.handle('wslMoveOrchestrator:list', (): WslMoveOrchestratorRecord[] | null => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMoveOrchestrator:list')
     const orchestrator = currentWslMoveOrchestrator()
     return !wslHostsGateOpen() ? [] : orchestrator?.choicesLoaded ? orchestrator.list() : null
   })
@@ -227,6 +229,7 @@ export function registerWslMoveOrchestrator(
   ipcMain.handle(
     'wslMoveOrchestrator:projectOpened',
     (event: { sender?: WebContents }, distro: unknown): void => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMoveOrchestrator:projectOpened')
       // Before construction it is held and replayed: the window sends it once per distro change.
       if (
         wslHostsOptedIn(store.getSettings()) &&
@@ -240,6 +243,7 @@ export function registerWslMoveOrchestrator(
   ipcMain.handle(
     'wslMoveOrchestrator:userAction',
     async (event: { sender?: WebContents }, request: unknown) => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMoveOrchestrator:userAction')
       const orchestrator = currentWslMoveOrchestrator()
       if (
         !orchestrator ||
@@ -266,6 +270,7 @@ export function registerWslMoveOrchestrator(
     }
   )
   ipcMain.handle('wslMoveOrchestrator:sleptPanesReady', (event: { sender?: WebContents }) => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMoveOrchestrator:sleptPanesReady')
     if (event.sender && isMainWindow(event.sender)) {
       noteWslMoveSleptPanesAnswerer(event.sender)
     }
@@ -273,6 +278,7 @@ export function registerWslMoveOrchestrator(
   ipcMain.handle(
     'wslMoveOrchestrator:answerSleptPanes',
     (event: { sender?: WebContents }, request: unknown): void => {
+      assertWindowsRemoteExecutionChannelAllowed('wslMoveOrchestrator:answerSleptPanes')
       if (
         !isMainWindow(event.sender) ||
         typeof request !== 'object' ||

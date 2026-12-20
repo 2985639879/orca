@@ -4,6 +4,7 @@
  * distro: the repair checks it is running before it reads the share or runs Git.
  */
 import { ipcMain, type WebContents } from 'electron'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type {
   WslMoveWorktreeRepairRequest,
   WslWorktreeRepairResult
@@ -50,6 +51,7 @@ export function registerWslMoveWorktreeRepairHandler(
       event: { sender?: Pick<WebContents, 'id'> },
       request: unknown
     ): Promise<WslWorktreeRepairResult> => {
+      assertWindowsRemoteExecutionChannelAllowed(WSL_MOVE_WORKTREE_REPAIR_CHANNEL)
       const shares = wslMoveMappedDrivePorts().driveShares
       if (!shares || !wslHostsAcceptNewWork() || !wslHostsOptedIn(store.getSettings())) {
         return failed('unavailable')

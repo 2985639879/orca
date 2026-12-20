@@ -36,6 +36,7 @@ import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { configureWindowsHostGitEnvironmentReadiness } from '../git/command-runner/host-routing/windows-host-git-environment'
 import { installProjectRuntimeGitRouter } from '../workspaces/execution-host/project-runtime-git-router'
+import { windowsRemoteGuardedRegistrar } from '../ipc/windows-remote-ipc-guard'
 
 export async function installBackendWindowsGitEnvironment(
   store: Pick<Store, 'getSettings' | 'onSettingsChanged'>,
@@ -216,10 +217,11 @@ export function registerCatalogHandlers(
   mainWindow: Parameters<typeof registerRepoCatalogHandlers>[0],
   store: Store,
   runtime: OrcaRuntimeService,
-  registrar: IpcHandleRegistrar,
+  rawRegistrar: IpcHandleRegistrar,
   registerLazy: typeof registerLazyIpcHandleGroup,
   broadcastWhenWslDistroRunning?: (distro: string, key: string) => void
 ): void {
+  const registrar = windowsRemoteGuardedRegistrar(rawRegistrar)
   registerRepoCatalogHandlers(mainWindow, store, runtime, registrar)
   registerProjectWorkspaceHandlers(mainWindow, store, registrar)
   const metadata = {

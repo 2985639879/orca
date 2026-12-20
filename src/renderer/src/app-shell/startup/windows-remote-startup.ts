@@ -1,29 +1,77 @@
-import { useAppStore } from '@/store/index'
+import { useAppStore } from '../../store/index'
 import { isListedRemoteServer } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import { assertWindowsServerIsLinux } from '@/runtime/windows-remote-client'
-import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { logRendererStartupDiagnostic } from '../../startup/startup-diagnostics'
+import type { StartupActions } from './startup-actions-selector'
 
-export async function verifyWindowsRemoteStartup(): Promise<boolean> {
-  const environments = (await window.api.runtimeEnvironments.list()).filter(isListedRemoteServer)
-  useAppStore.getState().setRuntimeEnvironments(environments)
-  const selected = environments.find(
-    (environment) => environment.id === useAppStore.getState().settings?.activeRuntimeEnvironmentId
-  )
-  if (!selected) {
+export async function verifyWindowsRemoteServerId(
+  selectedId: string | null | undefined,
+  getStatus: (id: string) => Promise<{ hostPlatform?: string }>
+): Promise<boolean> {
+  if (!selectedId) {
     return false
   }
   try {
-    assertWindowsServerIsLinux(
-      unwrapRuntimeRpcResult(
-        await window.api.runtimeEnvironments.getStatus({
-          selector: selected.id,
-          timeoutMs: 15_000,
-          force: true
-        })
-      )
-    )
-    return await useAppStore.getState().refreshRuntimeEnvironmentStatus(selected.id)
+    return (await getStatus(selectedId)).hostPlatform === 'linux'
   } catch {
     return false
   }
+}
+
+export async function refreshWindowsRemoteStartup(
+  isUsableLinuxServer: (environmentId: string) => Promise<boolean>
+): Promise<boolean> {
+  try {
+    const state = useAppStore.getState()
+    const environments = (await window.api.runtimeEnvironments.list()).filter(isListedRemoteServer)
+    state.setRuntimeEnvironments(environments)
+    // The pairing list refresh may have changed the saved id, so re-read after publishing it.
+    const currentState = useAppStore.getState()
+    const selected = environments.find(
+      (environment) => environment.id === currentState.settings?.activeRuntimeEnvironmentId
+    )
+    if (!selected || !(await isUsableLinuxServer(selected.id))) {
+      return false
+    }
+    await currentState.refreshRuntimeEnvironmentStatus(selected.id, 15_000, { force: true })
+    return (
+      useAppStore.getState().runtimeStatusByEnvironmentId.get(selected.id)?.status?.hostPlatform ===
+      'linux'
+    )
+  } catch {
+    return false
+  }
+}
+
+export async function verifyRemoteStartupAtBoot(
+  selectedId: string | null | undefined
+): Promise<boolean> {
+  return refreshWindowsRemoteStartup((id) =>
+    verifyWindowsRemoteServerId(id ?? selectedId, async (serverId) => {
+      const status = await window.api.runtimeEnvironments.getStatus({
+        selector: serverId,
+        timeoutMs: 15_000,
+        force: true
+      })
+      if (!status.ok) {
+        throw new Error(status.error.message)
+      }
+      return status.result
+    })
+  )
+}
+
+export function finishWindowsRemoteStartup(
+  actions: Pick<StartupActions, 'setHydrationSucceeded' | 'setTerminalStartupRestorationReady'>,
+  startupStartedAt: number
+): boolean {
+  if (!isWindowsRemoteClient()) {
+    return false
+  }
+  actions.setHydrationSucceeded(true)
+  actions.setTerminalStartupRestorationReady(true)
+  logRendererStartupDiagnostic('startup-hydration-done', {
+    durationMs: Math.round(performance.now() - startupStartedAt)
+  })
+  return true
 }

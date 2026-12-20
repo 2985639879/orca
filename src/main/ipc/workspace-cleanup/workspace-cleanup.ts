@@ -14,6 +14,7 @@ import { applyWorkspaceCleanupDismissArgs } from '../../../shared/workspace-clea
 import type { WorkspaceCleanupBotHoldsRuntime } from './workspace-cleanup-scan-bot-holds'
 import { abortWhenRendererGone } from '../renderer-requests/renderer-lifetime-abort'
 import { hasTargetedWorkspaceCleanupScan } from './workspace-cleanup-scan-targets'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 
 type WorkspaceCleanupIpcRegistrar = IpcHandleRegistrar & {
   removeHandler?: (channel: string) => void
@@ -39,8 +40,17 @@ export function registerWorkspaceCleanupHandlers(
   for (const channel of WORKSPACE_CLEANUP_IPC_CHANNELS) {
     ipc.removeHandler?.(channel)
   }
+  // Call-time, not registration-time: Windows boots this module but must refuse every local scan.
+  const guardedIpc: WorkspaceCleanupIpcRegistrar = {
+    removeHandler: (channel) => ipc.removeHandler?.(channel),
+    handle: (channel, listener) =>
+      ipc.handle(channel, (event, ...args) => {
+        assertWindowsRemoteExecutionChannelAllowed(channel)
+        return listener(event, ...args)
+      })
+  }
 
-  ipc.handle(
+  guardedIpc.handle(
     'workspaceCleanup:scan',
     async (event, args?: WorkspaceCleanupScanArgs): Promise<WorkspaceCleanupScanResult> => {
       const scanArgs = args ?? {}
@@ -108,7 +118,7 @@ export function registerWorkspaceCleanupHandlers(
     }
   )
 
-  ipc.handle('workspaceCleanup:cancelScan', (event, scanId: string): boolean => {
+  guardedIpc.handle('workspaceCleanup:cancelScan', (event, scanId: string): boolean => {
     const scanKey = getWorkspaceCleanupScanKey(event.sender.id, scanId)
     const controller = scanKey ? activeScans.get(scanKey) : undefined
     if (!controller || controller.signal.aborted) {
@@ -118,7 +128,7 @@ export function registerWorkspaceCleanupHandlers(
     return true
   })
 
-  ipc.handle(
+  guardedIpc.handle(
     'workspaceCleanup:getCachedScan',
     async (): Promise<WorkspaceCleanupScanResult | null> => {
       const { readWorkspaceCleanupScanSnapshot } =
@@ -127,7 +137,7 @@ export function registerWorkspaceCleanupHandlers(
     }
   )
 
-  ipc.handle('workspaceCleanup:dismiss', (_event, args: WorkspaceCleanupDismissArgs) => {
+  guardedIpc.handle('workspaceCleanup:dismiss', (_event, args: WorkspaceCleanupDismissArgs) => {
     store.updateUI({
       workspaceCleanup: {
         dismissals: applyWorkspaceCleanupDismissArgs(
@@ -138,11 +148,11 @@ export function registerWorkspaceCleanupHandlers(
     })
   })
 
-  ipc.handle('workspaceCleanup:clearDismissals', () => {
+  guardedIpc.handle('workspaceCleanup:clearDismissals', () => {
     store.updateUI({ workspaceCleanup: { dismissals: {} } })
   })
 
-  ipc.handle(
+  guardedIpc.handle(
     'workspaceCleanup:beginRemovalSnapshotPruneBatch',
     async (_event, args: WorkspaceCleanupSnapshotPruneBatchArgs) => {
       if (isSnapshotPruneBatchId(args?.batchId)) {
@@ -153,7 +163,7 @@ export function registerWorkspaceCleanupHandlers(
     }
   )
 
-  ipc.handle(
+  guardedIpc.handle(
     'workspaceCleanup:recordRemovalSnapshotPrune',
     async (_event, args: WorkspaceCleanupSnapshotPruneRecordArgs) => {
       if (
@@ -169,7 +179,7 @@ export function registerWorkspaceCleanupHandlers(
     }
   )
 
-  ipc.handle(
+  guardedIpc.handle(
     'workspaceCleanup:finishRemovalSnapshotPruneBatch',
     async (_event, args: WorkspaceCleanupSnapshotPruneBatchArgs) => {
       if (isSnapshotPruneBatchId(args?.batchId)) {

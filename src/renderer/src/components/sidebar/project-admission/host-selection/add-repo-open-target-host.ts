@@ -4,6 +4,7 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { SidebarHostOption } from '../../worktree-list/controls/sidebar-host-options'
 import { canConnectAddRepoHost, canSelectAddRepoHost } from './add-repo-host-availability'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /**
  * The host Add project opens on: the host it was opened for, then the contextual host, then the
@@ -45,5 +46,8 @@ export function addRepoOpenTargetHostId({
   if (focusedHost && selectableHosts.includes(focusedHost) && canSelectAddRepoHost(focusedHost)) {
     return focusedHost.id
   }
-  return pairedWebRuntimeHost?.id ?? (isWebClient ? null : LOCAL_EXECUTION_HOST_ID)
+  return (
+    pairedWebRuntimeHost?.id ??
+    (isWebClient || isWindowsRemoteClient() ? null : LOCAL_EXECUTION_HOST_ID)
+  )
 }

@@ -10,6 +10,7 @@ import {
   isHelperStopDone
 } from '../../../shared/orchestration/workers/orchestration-worker-stop-receipt'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 const WorkerStopReceipt = z.object({
   state: z.string().nullish(),
@@ -91,6 +92,9 @@ async function requestWorkerStop(
       orchestrationRequestId: requestId,
       timeoutMs: PAIRED_STOP_TIMEOUT_MS
     })
+  }
+  if (isWindowsRemoteClient()) {
+    throw new Error('Local runtime is disabled on the Windows remote client')
   }
   const response = await window.api.runtime.call({
     method: 'orchestration.workerStop',

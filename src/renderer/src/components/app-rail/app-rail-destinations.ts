@@ -10,6 +10,7 @@ import {
 import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
 
@@ -22,8 +23,8 @@ const DESTINATION_VISIBLE: Record<
   automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
-  plugins: shouldShowPluginsRailPage,
-  mobile: shouldShowMobileButton
+  plugins: (settings) => !isWindowsRemoteClient() && shouldShowPluginsRailPage(settings),
+  mobile: (settings) => !isWindowsRemoteClient() && shouldShowMobileButton(settings)
 }
 
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.

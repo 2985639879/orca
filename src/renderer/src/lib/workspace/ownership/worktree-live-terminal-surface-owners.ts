@@ -10,6 +10,7 @@ import type {
 } from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { worktreeIdsEqual } from '../../../../../shared/worktree/id'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /** The exact surface the execution host records as owning a live PTY. */
 export type LiveTerminalSurfaceOwner = {
@@ -112,7 +113,7 @@ export function indexLiveTerminalSurfaceOwners(
 export async function readWorktreeLiveTerminalSurfaceOwners(
   worktreeId: string
 ): Promise<LiveTerminalSurfaceOwnerIndex | null> {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || isWindowsRemoteClient()) {
     return null
   }
   const response = await window.api.runtime.call({

@@ -1,5 +1,5 @@
+import { assertWindowsRemoteRuntimeIpcAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import { worktreeSenderWindow } from './backend-worktree-visibility'
-import { assertLocalRuntimeAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import { windowOfSender } from '../../window/app-window-registry'
 import { sendToAllFullWindows, sendToSenderWindow } from '../../window/app-window-routing'
 import { BrowserWindow, ipcMain, webContents, type WebContents } from 'electron'
@@ -26,6 +26,8 @@ import {
 } from '../source-control/github-work-item-mutation-events'
 import { routeAgentStatusHostSend } from './backend-core-ipc-forwarding'
 import { DesktopRuntimeSenderLifecycle } from './desktop-runtime-sender-lifecycle'
+import { releaseRuntimeStream, type ActiveRuntimeStream } from './backend-runtime-stream-registry'
+import { applyHostScanProgress } from './backend-runtime-scan-progress'
 
 export type BackendRuntimeControlClient = {
   callRuntimeControl(
@@ -48,12 +50,6 @@ export type BackendRuntimeForwarder = {
   dispose(): void
 }
 
-type ActiveStream = {
-  sender: WebContents
-  controller: AbortController
-  deliver: (response: RuntimeRpcResponse<unknown>) => void
-}
-
 const SENDER_ONLY_HOST_SEND_CHANNELS = new Set([
   'ownership:createdElsewhere',
   'repos:clone-progress',
@@ -72,7 +68,7 @@ export function createBackendRuntimeForwarder(
 ): BackendRuntimeForwarder {
   const disconnectedMessage = backendRoleMessages('runtime').disconnected
   let catalogConnected: boolean | undefined
-  const activeStreams = new Map<string, ActiveStream>()
+  const activeStreams = new Map<string, ActiveRuntimeStream>()
   const activeAiVaultScanKeys = new Set<string>()
   let prRefreshSequenceOffset = 0
   let highestPrRefreshSequence = 0
@@ -95,20 +91,6 @@ export function createBackendRuntimeForwarder(
     }
   )
 
-  const releaseStream = (
-    streamKey: string,
-    subscriptionId: string,
-    entry: ActiveStream,
-    senderSubscriptions: Map<string, AbortController>
-  ): void => {
-    if (activeStreams.get(streamKey) === entry) {
-      activeStreams.delete(streamKey)
-    }
-    if (senderSubscriptions.get(subscriptionId) === entry.controller) {
-      senderSubscriptions.delete(subscriptionId)
-    }
-  }
-
   return {
     register(): void {
       ipcMain.removeHandler('runtime:call')
@@ -121,7 +103,7 @@ export function createBackendRuntimeForwarder(
           event,
           args: Omit<BackendRuntimeCallParams, 'connectionId' | 'windowKey'>
         ): Promise<RuntimeRpcResponse<unknown>> => {
-          assertLocalRuntimeAllowed()
+          assertWindowsRemoteRuntimeIpcAllowed(args)
           if (event.senderFrame !== event.sender.mainFrame) {
             throw new Error('Runtime RPC call must originate from the current main frame')
           }
@@ -146,7 +128,7 @@ export function createBackendRuntimeForwarder(
           event,
           args: { subscriptionId: string; method: string; params?: unknown }
         ): { subscribed: boolean } => {
-          assertLocalRuntimeAllowed()
+          assertWindowsRemoteRuntimeIpcAllowed(args)
           if (event.senderFrame !== event.sender.mainFrame) {
             throw new Error('Runtime subscription must originate from the current main frame')
           }
@@ -170,12 +152,12 @@ export function createBackendRuntimeForwarder(
               sender.send(channel, response)
             }
           }
-          const entry: ActiveStream = { sender, controller, deliver }
+          const entry: ActiveRuntimeStream = { sender, controller, deliver }
           activeStreams.set(streamKey, entry)
           // Release immediately on abort so a lost or delayed backend cancel reply never leaks.
           controller.signal.addEventListener(
             'abort',
-            () => releaseStream(streamKey, subscriptionId, entry, senderSubscriptions),
+            () => releaseRuntimeStream(activeStreams, streamKey, subscriptionId, entry, senderSubscriptions),
             { once: true }
           )
           void backend
@@ -197,7 +179,7 @@ export function createBackendRuntimeForwarder(
                 deliver(backendRuntimeUnavailableResponse(subscriptionId, disconnectedMessage))
               }
             })
-            .finally(() => releaseStream(streamKey, subscriptionId, entry, senderSubscriptions))
+            .finally(() => releaseRuntimeStream(activeStreams, streamKey, subscriptionId, entry, senderSubscriptions))
           return { subscribed: true }
         }
       )
@@ -247,16 +229,7 @@ export function createBackendRuntimeForwarder(
           return null
         }
         if (parsed.channel === 'aiVault:scanProgress') {
-          const update = parsed.args[0]
-          if (
-            typeof update === 'object' &&
-            update !== null &&
-            'scanKey' in update &&
-            typeof update.scanKey === 'string' &&
-            'progress' in update
-          ) {
-            noteAiVaultScanProgress(update.scanKey, update.progress !== null)
-          }
+          applyHostScanProgress(parsed.args, noteAiVaultScanProgress)
         }
         if (parsed.senderId !== null) {
           const target = webContents.fromId(parsed.senderId)

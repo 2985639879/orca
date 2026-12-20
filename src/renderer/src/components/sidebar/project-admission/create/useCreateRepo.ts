@@ -18,6 +18,7 @@ import {
   worktreeRefreshOptions
 } from '../host-selection/add-repo-runtime-owner'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import {
   readWslHostWindowsDriveRefusal,
   type WslHostWindowsDriveRefusal
@@ -68,7 +69,7 @@ export function useCreateRepo(
   }, [])
 
   const handlePickParent = useCallback(async (): Promise<string | null> => {
-    if (options.runtimeEnvironmentId?.trim()) {
+    if (options.runtimeEnvironmentId?.trim() || isWindowsRemoteClient()) {
       // Native pickers return client-local paths; remote creation requires an explicit host parent path.
       toast.error(
         translate(

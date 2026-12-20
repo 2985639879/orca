@@ -21,6 +21,8 @@ import { I18nProvider } from './i18n/I18nProvider'
 import { sanitizeDesktopWorkspaceSpaceAnalysis } from './store/slices/workspace-cleanup/workspace-space-scope'
 import { useAppStore } from './store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { WindowsRemoteGate } from './app-shell/WindowsRemoteGate'
+import { isWindowsRemoteClient } from './runtime/windows-remote-client'
 import { installBodyOverlayAttributes } from './lib/overlay-interaction/body-overlay-attributes'
 import { useReduceVisualEffects } from './hooks/theme/use-reduce-visual-effects'
 import { registerBackgroundWorkerPausedIpcBridge } from './hooks/ipc-events/native-app/background-worker-paused-ipc-bridge'
@@ -117,7 +119,13 @@ if (!root) {
 getOrCreateRendererRoot(root, import.meta.hot?.data).render(
   <StrictMode>
     <I18nProvider>
-      <SpaceWindowRoot />
+      {isWindowsRemoteClient() ? (
+        <WindowsRemoteGate>
+          <SpaceWindowRoot />
+        </WindowsRemoteGate>
+      ) : (
+        <SpaceWindowRoot />
+      )}
     </I18nProvider>
   </StrictMode>
 )

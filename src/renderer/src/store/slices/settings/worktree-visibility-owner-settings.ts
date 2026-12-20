@@ -96,7 +96,17 @@ export async function hydrateOwnerWorktreeVisibilityDefaults(
   sourceDefaultsSupportedRuntimeEnvironmentId: string | null
 }> {
   // The aggregate settings view mirrors defaults for the default scope host.
-  const target = defaultScopeHost(settings)
+  let target
+  try {
+    target = defaultScopeHost(settings)
+  } catch {
+    return {
+      settings,
+      defaultsByHost,
+      supportedRuntimeEnvironmentId: null,
+      sourceDefaultsSupportedRuntimeEnvironmentId: null
+    }
+  }
   if (target.kind !== 'environment') {
     return {
       settings,

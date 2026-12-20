@@ -3,6 +3,7 @@ import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import type { DesktopPairingNotification } from '../../shared/remote-runtime/pairing/desktop-pairing-notification'
 import type { MobileRelayStatusDetail } from '../../shared/remote-runtime/relay/mobile-relay-status'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { isWindowsRemoteClient } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 const LAZY_MOBILE_CHANNELS = [
   'mobile:listNetworkInterfaces',
@@ -27,12 +28,18 @@ export function registerLazyMobileHandlers(
   }
 ): void {
   ipcMain.handle('mobile:consumePendingUnpairedDeviceAuthFailure', (event) => {
+    if (isWindowsRemoteClient()) {
+      return false
+    }
     if (event.sender.isDestroyed() || event.sender.getType() !== 'window') {
       return false
     }
     return dependencies.consumePendingUnpairedDeviceAuthFailure(event.sender.id)
   })
   ipcMain.handle('mobile:consumePendingPairingNotifications', (event) => {
+    if (isWindowsRemoteClient()) {
+      return []
+    }
     if (event.sender.isDestroyed() || event.sender.getType() !== 'window') {
       return []
     }

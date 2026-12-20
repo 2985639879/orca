@@ -1,6 +1,7 @@
 import { app, ipcMain, session } from 'electron'
 import { installServeSimControlOriginPolicy } from '../../emulator/serve-sim-control-origin'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
+import { isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import { setAndroidHostClipboard } from '../../emulator/android/android-host-clipboard'
 
 export const EMULATOR_IPC_CHANNELS = [
@@ -57,6 +58,9 @@ export function registerLazyEmulatorHandlers(
   let touchPromise: Promise<(event: Electron.IpcMainEvent, touch: unknown) => void> | null = null
   ipcMain.removeAllListeners('emulator:scrcpyTouch')
   ipcMain.on('emulator:scrcpyTouch', (event, touch: unknown) => {
+    if (isWindowsRemoteClient()) {
+      return
+    }
     if (touchHandler) {
       touchHandler(event, touch)
       return

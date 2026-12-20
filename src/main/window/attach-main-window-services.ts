@@ -1,4 +1,5 @@
 import { ipcMain, nativeTheme, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { isWindowsRemoteClient } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 // oxlint-disable-next-line no-restricted-imports -- application handlers installed here move with the IPC registry, not the native window
 import type { Store } from '../persistence/loading-store/store'
@@ -221,6 +222,7 @@ export async function attachMainWindowServices(
         return
       }
       if (permission === 'media') {
+        if (isWindowsRemoteClient()) { return callback(false) }
         void requestSystemMediaAccess(details).then(callback, (error: unknown) => {
           console.error('[permissions] Failed to request media access:', error)
           callback(false)

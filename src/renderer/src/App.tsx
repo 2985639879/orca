@@ -180,13 +180,13 @@ function App(): React.JSX.Element {
       <TooltipProvider>
         {isWindowsRemoteClient() ? (
           <WindowsRemoteGate>
-            <CollapsedSidebarHeaderWidthContext.Provider value={layout.collapsedSidebarHeaderWidth}>
-              <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
-            </CollapsedSidebarHeaderWidthContext.Provider>
-            <AppRootSurfaces
-              floatingWorkspace={floatingWorkspace}
-              onboardingGate={onboardingGate}
-            />
+            <ConfirmationDialogProvider>
+              <CollapsedSidebarHeaderWidthContext.Provider
+                value={layout.collapsedSidebarHeaderWidth}
+              >
+                <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+              </CollapsedSidebarHeaderWidthContext.Provider>
+            </ConfirmationDialogProvider>
           </WindowsRemoteGate>
         ) : managedAuthBlocked ? (
           <ManagedSignInGateHost />
@@ -229,9 +229,11 @@ function App(): React.JSX.Element {
       </TooltipProvider>
       {!managedAuthBlocked && (
         <>
-          <LazyBackgroundService boundaryId="app.background.skill-freshness-nudge">
-            <SkillFreshnessNudge />
-          </LazyBackgroundService>
+          {!isWindowsRemoteClient() && (
+            <LazyBackgroundService boundaryId="app.background.skill-freshness-nudge">
+              <SkillFreshnessNudge />
+            </LazyBackgroundService>
+          )}
           {/* One account-link confirm at a time, over whatever screen the owner is on. */}
           <WorktreeBaseFallbackDialog />
           <BotFollowUpsChangeDialog />

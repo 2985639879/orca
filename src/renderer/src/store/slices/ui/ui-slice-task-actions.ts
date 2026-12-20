@@ -20,6 +20,8 @@ import {
 import { stripRepoQualifiers } from '../../../../../shared/work-items/task-query'
 import { getTaskPageRepoSourceContext } from '@/lib/work-items/task-repo-source-context'
 import { getGitHubLandingQuery } from '../../../../../shared/work-items/task-github-search'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { sanitizeWindowsRemoteView } from '@/lib/workspace/ownership/windows-remote-view'
 
 const LINEAR_TASK_PREFETCH_LIMIT = 36
 
@@ -37,7 +39,8 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     previousViewBeforeMobile: 'terminal',
     previousViewBeforePlugins: 'terminal',
     previousViewBeforeArtifacts: 'terminal',
-    setActiveView: (view) => set({ activeView: view }),
+    setActiveView: (view) =>
+      set({ activeView: isWindowsRemoteClient() ? sanitizeWindowsRemoteView(view) : view }),
     taskPageData: {},
     taskResumeState: undefined,
     taskListPosition: null,

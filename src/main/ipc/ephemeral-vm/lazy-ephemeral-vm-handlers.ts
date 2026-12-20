@@ -4,6 +4,7 @@ import { app } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { PluginService } from '../../plugins/plugin-service'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 
 const EPHEMERAL_VM_STORE_FILES = [
   'orca-ephemeral-vm-runtimes.json',
@@ -57,6 +58,7 @@ export function registerLazyEphemeralVmHandlers(
   }
 
   registerLazyIpcHandleGroup(EPHEMERAL_VM_IPC_CHANNELS, async (ipc) => {
+    assertWindowsRemoteExecutionChannelAllowed('ephemeralVm:')
     const { registerEphemeralVmHandlers } = await import('./ephemeral-vm')
     registerEphemeralVmHandlers(store, pluginService, ipc, {
       skipStartupReconcile: startupReconciled
