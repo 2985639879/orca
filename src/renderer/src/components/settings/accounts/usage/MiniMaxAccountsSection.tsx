@@ -45,9 +45,15 @@ export function MiniMaxAccountsSection({
       : 'https://platform.minimax.io/console/usage'
   const configured = miniMaxConfigured || miniMaxApiKeyConfigured
   const accessNotice = usageCredentialAccessNotice(host, credentials.access, t, hostNamed)
-  const settingsUnavailable = settings === null
+  const endpointSupported = settings?.minimaxEndpoint !== undefined
+  const groupIdSupported = settings?.minimaxGroupId !== undefined
+  const usageModelsSupported = settings?.minimaxUsageModels !== undefined
   const handleMiniMaxEndpointChange = (value: string): void => {
-    if ((value !== 'overseas' && value !== 'cn') || value === settings?.minimaxEndpoint) {
+    if (
+      !endpointSupported ||
+      (value !== 'overseas' && value !== 'cn') ||
+      value === settings?.minimaxEndpoint
+    ) {
       return
     }
     recordFeatureInteraction('usage-tracking')
@@ -121,7 +127,7 @@ export function MiniMaxAccountsSection({
         <Select
           value={settings?.minimaxEndpoint ?? ''}
           onValueChange={handleMiniMaxEndpointChange}
-          disabled={miniMaxCredentialBusy || settingsUnavailable}
+          disabled={miniMaxCredentialBusy || !endpointSupported}
         >
           <SelectTrigger id="minimax-endpoint" className="h-8 w-full text-xs">
             <SelectValue />
@@ -190,7 +196,7 @@ export function MiniMaxAccountsSection({
             type="text"
             value={settings?.minimaxGroupId ?? ''}
             commit={(minimaxGroupId) => void usageSettings.update({ minimaxGroupId })}
-            disabled={settingsUnavailable}
+            disabled={!groupIdSupported}
             placeholder={t(
               'auto.components.settings.AccountsPane.0747d6391a',
               'Use group ID from cookie'
@@ -216,7 +222,7 @@ export function MiniMaxAccountsSection({
             type="text"
             value={settings?.minimaxUsageModels ?? ''}
             commit={(minimaxUsageModels) => void usageSettings.update({ minimaxUsageModels })}
-            disabled={settingsUnavailable}
+            disabled={!usageModelsSupported}
             placeholder={t('auto.components.settings.AccountsPane.3c92b0d31c', 'general')}
             spellCheck={false}
             className="text-xs"

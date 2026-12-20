@@ -10632,7 +10632,8 @@
               "checking": "Checking…",
               "unavailable": "Status unavailable",
               "9447604f08": "OpenCode Go API key"
-            }
+            },
+            "hostOnly": "Change the OpenCode Go credentials in the desktop app on the computer running Orca."
           },
           "apiKeyUpdateFailed": "MiniMax API key update failed.",
           "91a1b78e67": "Account location",
@@ -10929,7 +10930,7 @@
           "25350d670f": "custom"
         },
         "ComputerUsePane": {
-          "1735461723": "Enables agents to inspect and operate local desktop apps.",
+          "1735461723": "Installs on the active workspace host. Computer Use permissions below apply to this desktop only.",
           "93255aaf18": "Orca Computer Use skill",
           "45f8e22c2e": "Open",
           "d95d1cfab8": "Refresh",
@@ -28515,7 +28516,10 @@
       "remove": "Remove",
       "removeTitle": "Remove managed account?",
       "removeDescription": "Stop agents using this profile first. Removal deletes its saved credentials and conversation data. Your system login stays unchanged.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "unsupportedHost": "Update this Orca server to manage its data accounts.",
+      "unavailableHost": "This Orca server is unavailable.",
+      "checkingHost": "Checking this Orca server…"
     },
     "hostSignIn": {
       "pasteCodeHelp": "After you sign in, the page shows a code. Paste it here.",

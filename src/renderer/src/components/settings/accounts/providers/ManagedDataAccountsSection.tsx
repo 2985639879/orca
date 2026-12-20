@@ -5,6 +5,8 @@ import { AddAccountDropdown } from '../add-account-dropdown'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useRuntimeEnvironmentCapabilityStatus } from '@/runtime/rpc/compatibility/use-runtime-environment-capability'
+import { DATA_ACCOUNT_RUNTIME_CAPABILITY } from '../../../../../../shared/remote-runtime/protocol/account-runtime-capabilities'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   ManagedDataAccountProvider,
@@ -59,8 +61,16 @@ export function ManagedDataAccountsSection({
   const [removeId, setRemoveId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const capabilityStatus = useRuntimeEnvironmentCapabilityStatus(
+    environmentId,
+    DATA_ACCOUNT_RUNTIME_CAPABILITY
+  )
+  const remoteSupported = capabilityStatus === 'supported'
 
   useEffect(() => {
+    if (environmentId && !remoteSupported) {
+      return
+    }
     const controller = new AbortController()
     const requestTarget: RuntimeClientTarget = environmentId
       ? { kind: 'environment', environmentId }
@@ -79,9 +89,12 @@ export function ManagedDataAccountsSection({
         }
       })
     return () => controller.abort()
-  }, [provider, environmentId])
+  }, [provider, environmentId, remoteSupported])
 
   async function refresh(): Promise<void> {
+    if (environmentId && !remoteSupported) {
+      return
+    }
     setPending('refresh')
     setError(null)
     try {
@@ -95,6 +108,9 @@ export function ManagedDataAccountsSection({
   }
 
   async function mutate(action: 'select' | 'remove', accountId: string | null): Promise<void> {
+    if (environmentId && !remoteSupported) {
+      return
+    }
     setPending(action === 'select' ? { select: accountId } : action)
     setError(null)
     try {
@@ -112,6 +128,20 @@ export function ManagedDataAccountsSection({
   }
 
   const command = `orca account add --agent ${provider}`
+  if (environmentId && !remoteSupported) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {capabilityStatus === 'unsupported'
+          ? t(
+              'accounts.managedData.unsupportedHost',
+              'Update this Orca server to manage its data accounts.'
+            )
+          : capabilityStatus === 'unavailable'
+            ? t('accounts.managedData.unavailableHost', 'This Orca server is unavailable.')
+            : t('accounts.managedData.checkingHost', 'Checking this Orca server…')}
+      </p>
+    )
+  }
   const system = t('accounts.managedData.system', 'System default')
   const saved = state?.accounts ?? []
   const accounts = saved.map((account) => {

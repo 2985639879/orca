@@ -8,9 +8,19 @@ export function useRuntimeEnvironmentCapability(
   environmentId: string | null | undefined,
   capability: RuntimeCapability
 ): boolean {
+  return useRuntimeEnvironmentCapabilityStatus(environmentId, capability) === 'supported'
+}
+
+export function useRuntimeEnvironmentCapabilityStatus(
+  environmentId: string | null | undefined,
+  capability: RuntimeCapability
+): 'pending' | 'supported' | 'unsupported' | 'unavailable' {
   const [contactGeneration, setContactGeneration] = useState(0)
   const key = environmentId ? `${environmentId}\n${capability}\n${contactGeneration}` : null
-  const [answer, setAnswer] = useState<{ key: string; supported: boolean } | null>(null)
+  const [answer, setAnswer] = useState<{
+    key: string
+    status: 'supported' | 'unsupported' | 'unavailable'
+  } | null>(null)
   useEffect(() => {
     if (!environmentId) {
       return
@@ -27,17 +37,17 @@ export function useRuntimeEnvironmentCapability(
     void runtimeEnvironmentSupportsCapability(environmentId, capability)
       .then((supported) => {
         if (!cancelled) {
-          setAnswer({ key, supported })
+          setAnswer({ key, status: supported ? 'supported' : 'unsupported' })
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setAnswer({ key, supported: false })
+          setAnswer({ key, status: 'unavailable' })
         }
       })
     return () => {
       cancelled = true
     }
   }, [environmentId, capability, key])
-  return answer?.key === key && answer.supported
+  return answer?.key === key ? answer.status : 'pending'
 }

@@ -71,7 +71,7 @@ export function ZcodePlanAccountsSection({
   const accessNotice = usageCredentialAccessNotice(host, access, t, hostNamed)
   const site =
     usageSettings.settings?.zcodePlanSite ?? (!webClient && hostLabel === null ? 'zai' : undefined)
-  const siteEditable = credentialEditable && usageSettings.settings !== null
+  const siteEditable = credentialEditable && usageSettings.settings?.zcodePlanSite !== undefined
   const unreadableNotice = usageCredentialUnreadableNotice(
     host,
     status?.apiKeyUnreadable,

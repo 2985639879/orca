@@ -19,13 +19,31 @@ export type UsageHostSettingsModel = {
   update: (updates: UsageHostSettings) => Promise<void>
 }
 
-function pickUsageHostSettings(settings: Partial<GlobalSettings>): UsageHostSettings {
+function pickLocalUsageHostSettings(settings: GlobalSettings): UsageHostSettings {
   return {
     minimaxEndpoint: settings.minimaxEndpoint,
     minimaxGroupId: settings.minimaxGroupId,
     minimaxUsageModels: settings.minimaxUsageModels,
     zcodePlanSite: settings.zcodePlanSite
   }
+}
+
+/** Only a field the host actually reported can be written: settings.update is strict. */
+function pickRemoteUsageHostSettings(settings: Partial<GlobalSettings>): UsageHostSettings {
+  const picked: UsageHostSettings = {}
+  if (settings.minimaxEndpoint === 'overseas' || settings.minimaxEndpoint === 'cn') {
+    picked.minimaxEndpoint = settings.minimaxEndpoint
+  }
+  if (typeof settings.minimaxGroupId === 'string') {
+    picked.minimaxGroupId = settings.minimaxGroupId
+  }
+  if (typeof settings.minimaxUsageModels === 'string') {
+    picked.minimaxUsageModels = settings.minimaxUsageModels
+  }
+  if (settings.zcodePlanSite === 'zai' || settings.zcodePlanSite === 'bigmodel') {
+    picked.zcodePlanSite = settings.zcodePlanSite
+  }
+  return picked
 }
 
 export function useUsageHostSettings(
@@ -57,7 +75,7 @@ export function useUsageHostSettings(
         if (current) {
           setRemote({
             environmentId: ownerEnvironmentId,
-            settings: pickUsageHostSettings(result.settings)
+            settings: pickRemoteUsageHostSettings(result.settings)
           })
         }
       },
@@ -70,25 +88,45 @@ export function useUsageHostSettings(
 
   if (!ownerEnvironmentId) {
     return {
-      settings: pickUsageHostSettings(localSettings),
+      settings: pickLocalUsageHostSettings(localSettings),
       update: async (updates) => {
         await updateLocalSettings(updates)
       }
     }
   }
+  const remoteSettings = remote?.environmentId === ownerEnvironmentId ? remote.settings : null
   return {
-    settings: remote?.environmentId === ownerEnvironmentId ? remote.settings : null,
+    settings: remoteSettings,
     update: async (updates) => {
+      const supportedUpdates: UsageHostSettings = {}
+      if (remoteSettings?.minimaxEndpoint !== undefined && updates.minimaxEndpoint !== undefined) {
+        supportedUpdates.minimaxEndpoint = updates.minimaxEndpoint
+      }
+      if (remoteSettings?.minimaxGroupId !== undefined && updates.minimaxGroupId !== undefined) {
+        supportedUpdates.minimaxGroupId = updates.minimaxGroupId
+      }
+      if (
+        remoteSettings?.minimaxUsageModels !== undefined &&
+        updates.minimaxUsageModels !== undefined
+      ) {
+        supportedUpdates.minimaxUsageModels = updates.minimaxUsageModels
+      }
+      if (remoteSettings?.zcodePlanSite !== undefined && updates.zcodePlanSite !== undefined) {
+        supportedUpdates.zcodePlanSite = updates.zcodePlanSite
+      }
+      if (Object.keys(supportedUpdates).length === 0) {
+        return
+      }
       try {
         const result = await callRuntimeRpc<{ settings: Partial<GlobalSettings> }>(
           { kind: 'environment', environmentId: ownerEnvironmentId },
           'settings.update',
-          updates,
+          supportedUpdates,
           { timeoutMs: 15_000 }
         )
         setRemote({
           environmentId: ownerEnvironmentId,
-          settings: pickUsageHostSettings(result.settings)
+          settings: pickRemoteUsageHostSettings(result.settings)
         })
       } catch (error) {
         toast.error(
