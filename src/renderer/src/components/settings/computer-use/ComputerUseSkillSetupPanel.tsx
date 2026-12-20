@@ -27,7 +27,7 @@ export function ComputerUseSkillSetupPanel(): React.JSX.Element {
       variant="inline"
       title={t('auto.components.settings.ComputerUsePane.93255aaf18', 'Orca Computer Use skill')}
       description={t(
-        'auto.components.settings.ComputerUsePane.1735461723',
+        'auto.components.settings.ComputerUsePane.skillHostAndDesktopPermissions',
         'Installs on the active workspace host. Computer Use permissions below apply to this desktop only.'
       )}
       skillNames={[COMPUTER_USE_SKILL_NAME]}

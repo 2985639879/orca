@@ -10930,7 +10930,7 @@
           "25350d670f": "custom"
         },
         "ComputerUsePane": {
-          "1735461723": "Installs on the active workspace host. Computer Use permissions below apply to this desktop only.",
+          "skillHostAndDesktopPermissions": "Installs on the active workspace host. Computer Use permissions below apply to this desktop only.",
           "93255aaf18": "Orca Computer Use skill",
           "45f8e22c2e": "Open",
           "d95d1cfab8": "Refresh",
