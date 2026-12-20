@@ -1,4 +1,5 @@
 import type { RendererStatusPublication } from '../../shared/agent-status/renderer-status-publication'
+import { assertLocalRuntimeAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type {
@@ -154,6 +155,7 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
         orchestration?: { contractVersion: number; requestId: string }
       }
     ): Promise<RuntimeRpcResponse<unknown>> => {
+      assertLocalRuntimeAllowed()
       if (event.senderFrame !== event.sender.mainFrame) {
         throw new Error('Runtime RPC call must originate from the current main frame')
       }
@@ -200,6 +202,7 @@ export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
       event,
       args: { subscriptionId: string; method: string; params?: unknown }
     ): { subscribed: boolean } => {
+      assertLocalRuntimeAllowed()
       if (event.senderFrame !== event.sender.mainFrame) {
         throw new Error('Runtime subscription must originate from the current main frame')
       }

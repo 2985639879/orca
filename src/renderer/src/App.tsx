@@ -57,6 +57,8 @@ import { ManagedSignInGateHost } from './components/orca-profiles/ManagedSignInG
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { LazyBackgroundService } from './app-shell/LazyBackgroundService'
+import { WindowsRemoteGate } from './app-shell/WindowsRemoteGate'
+import { isWindowsRemoteClient } from './runtime/windows-remote-client'
 
 const AppShellDeferredServices = lazy(() => import('./app-shell/AppShellDeferredServices'))
 // Headless toast driver: its skill-freshness reads need not ship in the boot graph.
@@ -176,7 +178,17 @@ function App(): React.JSX.Element {
         <AppShellDeferredServices />
       </LazyBackgroundService>
       <TooltipProvider>
-        {managedAuthBlocked ? (
+        {isWindowsRemoteClient() ? (
+          <WindowsRemoteGate>
+            <CollapsedSidebarHeaderWidthContext.Provider value={layout.collapsedSidebarHeaderWidth}>
+              <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+            </CollapsedSidebarHeaderWidthContext.Provider>
+            <AppRootSurfaces
+              floatingWorkspace={floatingWorkspace}
+              onboardingGate={onboardingGate}
+            />
+          </WindowsRemoteGate>
+        ) : managedAuthBlocked ? (
           <ManagedSignInGateHost />
         ) : (
           <>

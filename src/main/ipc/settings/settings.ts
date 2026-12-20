@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron'
+import { isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type { Store } from '../../persistence/loading-store/store'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -154,6 +155,9 @@ export function registerSettingsHandlers(
         throw new Error('Invalid default host for new projects')
       }
       const requestedId = requestedEnvironmentId?.trim() || null
+      if (isWindowsRemoteClient() && requestedId === null) {
+        throw new Error('Windows client requires a paired remote Orca server')
+      }
       let environmentId: string | null = null
       if (requestedId !== null) {
         const { resolveEnvironment } =

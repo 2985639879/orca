@@ -1,4 +1,5 @@
 import { worktreeSenderWindow } from './backend-worktree-visibility'
+import { isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import type {
   AgentStatusClearIpcPayload,
@@ -191,6 +192,9 @@ export function createBackendCoreIpcForwarder(
     event: IpcMainInvokeEvent,
     args: unknown[]
   ): Promise<unknown> => {
+    if (isWindowsRemoteClient()) {
+      throw new Error('Local core IPC is disabled on the Windows remote client')
+    }
     if (!isCurrentRenderer(event)) {
       throw new Error(`Core IPC call (${channel}) must originate from the current main frame`)
     }

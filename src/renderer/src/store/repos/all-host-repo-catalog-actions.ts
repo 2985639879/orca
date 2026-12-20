@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { AppState } from '../types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { applyManualRepoOrder } from '../../../../shared/repository/manual-repo-order'
@@ -169,6 +170,7 @@ export function createAllHostRepoCatalogActions(
       const localFence = claimHostCatalogFence(get, 'repos', { kind: 'local' })
       try {
         if (
+          !isWindowsRemoteClient() &&
           !applyCatalog(
             await fetchRepoCatalogForTarget(
               { kind: 'local' },
@@ -187,7 +189,7 @@ export function createAllHostRepoCatalogActions(
       }
       // Why: startup hydration needs the newest local catalog, not unreachable remote hosts.
       settleLocalCatalog(localCatalogOutcome)
-      if (skipRemoteHosts) {
+      if (skipRemoteHosts && !isWindowsRemoteClient()) {
         await Promise.all(hostRefreshes)
         return
       }

@@ -10,12 +10,16 @@ import {
   type HostAuthorityKey
 } from '../../../../../shared/execution-host/host-authority'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 /** Transport to an owner's runtime environment; `null` is this app (local or direct SSH). */
 export function runtimeTargetForOwnerEnvironment(
   environmentId: string | null
 ): RuntimeClientTarget {
   const ownerId = environmentId?.trim()
+  if (!ownerId && isWindowsRemoteClient()) {
+    throw new Error('Local runtime is disabled on the Windows remote client')
+  }
   return ownerId ? { kind: 'environment', environmentId: ownerId } : { kind: 'local' }
 }
 

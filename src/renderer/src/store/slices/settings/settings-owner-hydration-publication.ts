@@ -8,6 +8,7 @@ import {
   type WorktreeVisibilityDefaultsByHost
 } from './worktree-visibility-owner-settings'
 import { migrateLegacyBrowserUseOptOut } from '@/lib/browser/browser-use-setup-state'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export type SettingsStateSetter = Parameters<StateCreator<AppState, [], []>>[0]
 type SettingsStateGetter = Parameters<StateCreator<AppState, [], []>>[1]
@@ -94,6 +95,11 @@ export async function fetchSettingsWithOwnerHydration(args: {
   try {
     const localSettings = (await window.api.settings.get()) as GlobalSettings
     if (!shouldPublishSettings()) {
+      return
+    }
+    if (isWindowsRemoteClient() && !localSettings.activeRuntimeEnvironmentId) {
+      args.set({ settings: localSettings })
+      settleOwnerHydration()
       return
     }
     const ownerVisibilityDefaultsHydration = startOwnerWorktreeVisibilityDefaultsHydration({

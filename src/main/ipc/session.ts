@@ -39,11 +39,13 @@ import {
   type WorkspaceSessionEntriesPatchResult
 } from '../../shared/workspace-session/workspace-session-entries-patch'
 import { windowSessionWrite, withoutTeammateWindowView } from '../persistence/window-session-write'
+import { isWindowsRemoteClient } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeService): void {
   // Why: renderer saves would change a fenced host's frozen source partition, or write back what a
   // WSL move rewrote under this window before main reloads it.
   const isFenced = (hostId?: string | null): boolean =>
+    (isWindowsRemoteClient() && !hostId?.startsWith('runtime:')) ||
     isSessionPartitionFenced(store, runtime, hostId)
 
   const fencer = createWindowSessionFencer(runtime.windowOwnership, store)

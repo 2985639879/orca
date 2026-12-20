@@ -11,6 +11,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { getManagedOrcadApi } from '@/runtime/hosts/installation/managed-orcad-api-availability'
 import { managedServerOutcomeLabel } from './managed-server-copy'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export type ManagedServerCatalog = {
   /** Absent in the web client, which can't reach SSH hosts. */
@@ -29,7 +30,7 @@ export function useManagedServerCatalog(
   environments: PublicKnownRuntimeEnvironment[],
   onChanged: () => void
 ): ManagedServerCatalog {
-  const api = getManagedOrcadApi()
+  const api = isWindowsRemoteClient() ? undefined : getManagedOrcadApi()
   const mountedRef = useMountedRef()
   const [targets, setTargets] = useState<SshTarget[]>([])
   const [pending, setPending] = useState<OrcadManagedPendingMigrationRow[]>([])

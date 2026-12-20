@@ -6,6 +6,7 @@ import {
 } from '../ui/app-rail-preview-preferences'
 import { normalizeNativeChatAppearanceSettings } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { StateCreator } from 'zustand'
+import { assertWindowsServerIsLinux, isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { AppState } from '../../types'
 import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -189,6 +190,7 @@ async function verifyRuntimeEnvironmentReachable(environmentId: string | null): 
     force: true
   })
   const status = unwrapRuntimeRpcResult<RuntimeStatus>(response)
+  assertWindowsServerIsLinux(status)
   assertRuntimeStatusCompatible(status)
   // Switch already proved compatibility; avoid the heavier generic RPC re-probe during hydration.
   markRuntimeEnvironmentCompatible(environmentId, status)
@@ -205,22 +207,8 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
   worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId: null,
   ...createSettingsSearchState((state) => set(state)),
 
-  fetchSettings: async (options) => {
-    await ownerHydration.fetchSettingsWithOwnerHydration({ options, set, get })
-    const { runtimeEnvironmentCatalogHydrated, runtimeEnvironments } = get()
-    // Probe all hosts only for incomplete/stale coverage; a recorded null still counts as checked.
-    if (
-      !runtimeEnvironmentCatalogHydrated ||
-      !hasCompleteRuntimeStatusCoverage(
-        runtimeEnvironments,
-        runtimeStatusSubscriptionsFor(store).readStatuses()
-      ) ||
-      // Why: coverage is blind to catalog edits from another client or the orca CLI.
-      isRuntimeCatalogListingStale()
-    ) {
-      void get().hydrateRuntimeEnvironmentStatuses()
-    }
-  },
+  fetchSettings: async (options) =>
+    ownerHydration.fetchSettingsWithOwnerHydration({ options, set, get }),
 
   awaitOwnerWorktreeVisibilityDefaultsHydration: () =>
     ownerHydration.awaitOwnerWorktreeVisibilityDefaultsHydration(get),
@@ -256,6 +244,9 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
 
   setActiveRuntimeEnvironmentPreference: async (environmentId) => {
     const nextId = normalizeRuntimeEnvironmentId(environmentId)
+    if (isWindowsRemoteClient() && !nextId) {
+      return false
+    }
     const previousId = normalizeRuntimeEnvironmentId(get().settings?.activeRuntimeEnvironmentId)
     if (previousId === nextId) {
       return true

@@ -45,6 +45,8 @@ import {
 } from '../../startup/startup-worktree-refresh'
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
 import { primeTerminalWebglForRestoredSession } from '../../lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { verifyWindowsRemoteStartup } from './windows-remote-startup'
 
 /** Hydrate settings/UI/catalog/session, reconnect and restore terminals before unlocking saves. Failure boots in degraded no-save mode to protect disk state. */
 export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingState) => void): void {
@@ -59,7 +61,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
 
   useEffect(() => {
     // Ask static capabilities before gated session sync; "not asked" reads unsupported and would turn early creates into bare terminals (#19154).
-    void ensureLocalRuntimeCapabilities()
+    if (!isWindowsRemoteClient()) {
+      void ensureLocalRuntimeCapabilities()
+    }
     let cancelled = false
     // Cleanup must abort StrictMode’s discarded boot before it spawns more PTYs.
     const abortController = new AbortController()
@@ -84,6 +88,7 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         keybindingsPromise.catch(() => {})
         await settingsPromise
+        if (isWindowsRemoteClient() && !(await verifyWindowsRemoteStartup())) return
         // Publish composed terminal appearance before panes mount so hidden startup PTYs can answer queries.
         const settings = useAppStore.getState().settings
         publishTerminalViewAttributesAtAppStart(settings, getSystemPrefersDark())
@@ -110,14 +115,20 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         // Before the session read: a moved project's local rows must leave before the host's merge in.
         // Started before the repo list too; this startup load does not prune, so it need not wait.
-        const wslMovedProjectsPromise = useAppStore.getState().fetchWslMovedProjects()
+        const wslMovedProjectsPromise = isWindowsRemoteClient()
+          ? Promise.resolve([])
+          : useAppStore.getState().fetchWslMovedProjects()
         // Desktop-only read; must land before the first live host catalog so that answer can drop deleted projects.
-        const hostCatalogSeedPromise = timeRendererStartupStep('seed-host-repo-catalogs', () =>
-          useAppStore.getState().seedReposFromHostCatalogSnapshots()
-        )
+        const hostCatalogSeedPromise = isWindowsRemoteClient()
+          ? Promise.resolve()
+          : timeRendererStartupStep('seed-host-repo-catalogs', () =>
+              useAppStore.getState().seedReposFromHostCatalogSnapshots()
+            )
         // Skip remote catalogs for first paint; saved runtimes may wait a full connect timeout.
         await timeRendererStartupStep('fetch-repos-local', () =>
-          actions.fetchReposForAllHosts({ remoteHosts: 'skip' })
+          actions.fetchReposForAllHosts({
+            remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
+          })
         )
         // Warm visible rows while project groups and workspace sessions are still loading.
         if (!cancelled && persistedUI.sidebarOpen && useAppStore.getState().repos.length > 0) {
@@ -129,10 +140,14 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         // Folder workspaces depend on projectGroups; preserve that order while session hydration overlaps.
         const localCatalogChain = (async () => {
           await timeRendererStartupStep('fetch-project-groups-local', () =>
-            actions.fetchProjectGroupsForAllHosts({ remoteHosts: 'skip' })
+            actions.fetchProjectGroupsForAllHosts({
+              remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
+            })
           )
           await timeRendererStartupStep('fetch-folder-workspaces-local', () =>
-            actions.fetchFolderWorkspacesForAllHosts({ remoteHosts: 'skip' })
+            actions.fetchFolderWorkspacesForAllHosts({
+              remoteHosts: isWindowsRemoteClient() ? undefined : 'skip'
+            })
           )
         })()
         const sessionReadPromise = Promise.all([
@@ -278,9 +293,11 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           await timeRendererStartupStep('recover-legacy-worker-terminals-post-reconnect', () =>
             window.api.app.recoverLegacyWorkerTerminalsForRendererStartup({ afterReconnect: true })
           )
-          await restoreLocalStructuredChatsAtStartup(useAppStore.getState().settings, (restore) =>
-            timeRendererStartupStep('project-structured-session-tabs', restore)
-          )
+          if (!isWindowsRemoteClient()) {
+            await restoreLocalStructuredChatsAtStartup(useAppStore.getState().settings, (restore) =>
+              timeRendererStartupStep('project-structured-session-tabs', restore)
+            )
+          }
           if (cancelled) {
             return
           }

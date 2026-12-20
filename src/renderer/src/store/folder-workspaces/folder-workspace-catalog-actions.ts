@@ -2,6 +2,7 @@ import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-worksp
 import { retireWorkspaceActivityStamps } from '../slices/worktrees/session/workspace-activity-stamps'
 import { continueFolderLaunchDrafts } from '@/components/native-chat/drafts/native-chat-launch-draft-continuity'
 import type { StateCreator } from 'zustand'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { AppState } from '../types'
 import {
   toRuntimeExecutionHostId,
@@ -188,13 +189,13 @@ export function createFolderWorkspaceCatalogActions(
         })
       }
       try {
-        if ((await readCatalog(localTarget, localFence)).applied) {
+        if (!isWindowsRemoteClient() && (await readCatalog(localTarget, localFence)).applied) {
           hydratedFolderWorkspaceFences.set(getRuntimeTargetHostId(localTarget), localFence)
         }
       } catch (err) {
         console.error('Failed to fetch local folder workspaces for all-host load:', err)
       }
-      if (options?.remoteHosts === 'skip') {
+      if (options?.remoteHosts === 'skip' && !isWindowsRemoteClient()) {
         clearRestoredOwnersForHydratedHosts()
         return
       }

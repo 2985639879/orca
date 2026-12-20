@@ -1,4 +1,5 @@
 import type { Repo } from '../../../../../shared/repository/repo-types'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { WorkspaceSessionState } from '../../../../../shared/workspace-session/workspace-session-state-types'
 import {
   getRepoExecutionHostId,
@@ -173,9 +174,9 @@ export async function fetchWorkspaceSessionWithRuntimeHostOwners(
       return null
     }
   }
-  const slices: HostSessionSlices = {
-    [LOCAL_EXECUTION_HOST_ID]: await api.get()
-  }
+  const slices: HostSessionSlices = isWindowsRemoteClient()
+    ? {}
+    : { [LOCAL_EXECUTION_HOST_ID]: await api.get() }
   // Read saved runtime session hosts before their repo catalogs hydrate.
   const runtimeHostIds = new Set<ExecutionHostId>([
     ...listKnownRuntimeHostIds(repos),
@@ -192,7 +193,7 @@ export async function fetchWorkspaceSessionWithRuntimeHostOwners(
     }
   }
   const sshHostIds = new Set<ExecutionHostId>(listKnownSshHostIds(repos))
-  for (const hostId of await listPersistedSshPartitionHostIds(api)) {
+  for (const hostId of isWindowsRemoteClient() ? [] : await listPersistedSshPartitionHostIds(api)) {
     sshHostIds.add(hostId)
   }
   const [, sshPartitions] = await Promise.all([
@@ -262,9 +263,8 @@ export async function fetchWorkspaceSessionWithRuntimeHostOwners(
       activeWorkspaceKey: normalizedWorkspaceKey
     }
   }
-  const hydratedMainOwnedSessionsByHost: Partial<Record<ExecutionHostId, WorkspaceSessionState>> = {
-    [LOCAL_EXECUTION_HOST_ID]: slices[LOCAL_EXECUTION_HOST_ID]
-  }
+  const hydratedMainOwnedSessionsByHost: Partial<Record<ExecutionHostId, WorkspaceSessionState>> =
+    isWindowsRemoteClient() ? {} : { [LOCAL_EXECUTION_HOST_ID]: slices[LOCAL_EXECUTION_HOST_ID] }
   for (const [hostId, slice] of sshPartitions) {
     if (slice) {
       hydratedMainOwnedSessionsByHost[hostId] = slice

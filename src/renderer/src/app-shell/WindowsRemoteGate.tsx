@@ -1,0 +1,168 @@
+import { useEffect, useState } from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { RuntimeHostAccessForm } from '@/components/runtime-access/RuntimeHostAccessForm'
+import type { RuntimeHostAccessFailure } from '@/components/runtime-access/RuntimeHostAccessFailureAlert'
+import { defaultServerNameForAccessLink } from '../../../shared/remote-runtime/host-catalog/runtime-host-default-name'
+import { isListedRemoteServer } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { runtimeHostConnectionStateForEntry } from '../../../shared/remote-runtime/host-status/runtime-host-connection-state'
+import { Button } from '@/components/ui/button'
+import { useAppStore } from '@/store/index'
+
+export function WindowsRemoteGate({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const id = useAppStoreKey('settings', (settings) => settings?.activeRuntimeEnvironmentId)
+  const servers = useAppStoreKey('runtimeEnvironments').filter(isListedRemoteServer)
+  const statuses = useAppStoreKey('runtimeStatusByEnvironmentId')
+  const [loaded, setLoaded] = useState(false)
+  const [name, setName] = useState('')
+  const [accessLink, setAccessLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<RuntimeHostAccessFailure | null>(null)
+  const [pairing, setPairing] = useState(false)
+  const [error, setError] = useState('')
+  const [restarting, setRestarting] = useState(false)
+  const hydrated = useAppStoreKey('hydrationSucceeded')
+  const active = servers.find((server) => server.id === id)
+  const connected = Boolean(
+    active &&
+    loaded &&
+    statuses.get(active.id)?.status?.hostPlatform === 'linux' &&
+    runtimeHostConnectionStateForEntry(statuses.get(active.id)) === 'connected'
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    setLoaded(false)
+    void window.api.runtimeEnvironments
+      .list()
+      .then((servers) => {
+        if (!cancelled) {
+          appStoreActions.setRuntimeEnvironments(servers.filter(isListedRemoteServer))
+          setLoaded(true)
+          if (id) {
+            void appStoreActions.refreshRuntimeEnvironmentStatus(id)
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('Could not load paired servers. Retry to repair the connection.')
+          setLoaded(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  if (connected && hydrated && !pairing && !restarting) {
+    return <>{children}</>
+  }
+
+  const connect = async (id: string): Promise<boolean> => {
+    setBusy(true)
+    try {
+      const response = await window.api.runtimeEnvironments.getStatus({
+        selector: id,
+        timeoutMs: 15_000,
+        force: true
+      })
+      if (!response.ok || response.result.hostPlatform !== 'linux') {
+        setError('Only Linux Orca servers are supported. Verify the server and try again.')
+        return false
+      }
+      const previousId = useAppStore.getState().settings?.activeRuntimeEnvironmentId
+      if (!(await appStoreActions.setActiveRuntimeEnvironmentPreference(id))) {
+        throw new Error('unreachable')
+      }
+      if (!(await appStoreActions.refreshRuntimeEnvironmentStatus(id))) {
+        throw new Error('unreachable')
+      }
+      if (previousId !== id || !useAppStore.getState().hydrationSucceeded) {
+        setRestarting(true)
+        window.location.reload()
+      }
+      setError('')
+      return true
+    } catch {
+      setError('Server unavailable. Check its connection or re-pair.')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pair = async (allowLoopback: boolean): Promise<void> => {
+    setBusy(true)
+    setFailure(null)
+    try {
+      const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
+        name: name.trim() || defaultServerNameForAccessLink(accessLink, servers),
+        pairingCode: accessLink.trim(),
+        allowLoopback
+      })
+      if (!result.ok) {
+        setFailure(result)
+        return
+      }
+      appStoreActions.setRuntimeEnvironments(
+        (await window.api.runtimeEnvironments.list()).filter(isListedRemoteServer)
+      )
+      if (await connect(result.environment.id)) {
+        setPairing(false)
+      }
+    } catch {
+      setError('Could not connect to this server. Check its access link and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="w-full max-w-md space-y-5 rounded-lg border border-border bg-card p-6">
+        <h1 className="text-lg font-semibold">Connect to a Linux Orca server</h1>
+        <p className="text-sm text-muted-foreground">
+          {active
+            ? 'The server is unavailable. Reconnect or pair another server to continue.'
+            : 'Pair a server to start working. This client does not run projects locally.'}
+        </p>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {(!loaded || restarting) && (
+          <p className="text-sm text-muted-foreground">
+            {restarting ? 'Loading server workspace…' : 'Loading servers…'}
+          </p>
+        )}
+        {loaded &&
+          !pairing &&
+          servers.map((server) => (
+            <Button
+              key={server.id}
+              variant="outline"
+              className="w-full"
+              disabled={busy}
+              onClick={() => void connect(server.id)}
+            >
+              {server.name} · Connect
+            </Button>
+          ))}
+        {loaded && !pairing && (
+          <Button onClick={() => setPairing(true)}>Pair or repair server</Button>
+        )}
+        {loaded && pairing && (
+          <RuntimeHostAccessForm
+            name={name}
+            takenNames={servers}
+            accessLink={accessLink}
+            busy={busy}
+            failure={failure}
+            onNameChange={setName}
+            onAccessLinkChange={setAccessLink}
+            onCancel={() => setPairing(false)}
+            onSubmit={(allowLoopback) => void pair(allowLoopback)}
+          />
+        )}
+      </div>
+    </div>
+  )
+}

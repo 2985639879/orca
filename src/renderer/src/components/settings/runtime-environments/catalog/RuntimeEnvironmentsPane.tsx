@@ -26,6 +26,7 @@ import { useRuntimeEnvironmentConnectionActions } from './use-runtime-environmen
 import { useRuntimeEnvironmentMutationActions } from './use-runtime-environment-mutation-actions'
 import { LOCAL_RUNTIME_VALUE, NO_RUNTIME_VALUE } from './runtime-environment-selection'
 import { appStoreActions } from '@/store/actions'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 type RuntimeEnvironmentsPaneProps = {
   settings: GlobalSettings
@@ -165,7 +166,7 @@ export function RuntimeEnvironmentsPane({
       keywords={searchEntry.keywords}
       className="max-w-none space-y-6"
     >
-      {canGeneratePairingUrl ? (
+      {canGeneratePairingUrl && !isWindowsRemoteClient() ? (
         <RuntimeShareComputerSection
           isDefault={activeValue === LOCAL_RUNTIME_VALUE && environments.length > 0}
         />
@@ -227,7 +228,7 @@ export function RuntimeEnvironmentsPane({
       {/* Why gated on the managed API: WSL hosts, like managed servers, need the desktop. */}
       {managedCatalog.api ? <WslHostsSection onChanged={reloadAll} /> : null}
 
-      <EphemeralVmRuntimesSection />
+      {!isWindowsRemoteClient() && <EphemeralVmRuntimesSection />}
 
       <RuntimeAddServerDialog
         open={dialog === 'add'}

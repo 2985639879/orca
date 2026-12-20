@@ -6,6 +6,7 @@ import { SshPane } from '../ssh/SshPane'
 import { SshHostsHeaderSlot, SshHostsHeaderSlotProvider } from '../ssh/ssh-hosts-header-slot'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
 
@@ -36,7 +37,7 @@ export function renderServersSettingsSection(
             settings={model.settings}
             setActiveRuntimeEnvironmentPreference={model.setActiveRuntimeEnvironmentPreference}
             canGeneratePairingUrl={!model.isWebClient}
-            allowLocalRuntime={!model.isWebClient}
+            allowLocalRuntime={!model.isWebClient && !isWindowsRemoteClient()}
             addServerIntentSignal={model.remoteServerAddIntentSignal}
           />
         ) : null}
@@ -51,7 +52,7 @@ export function renderSshSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const mounted = view.isSectionMounted('ssh')
-  return model.showDesktopOnlySettings ? (
+  return model.showDesktopOnlySettings && !isWindowsRemoteClient() ? (
     <SshHostsHeaderSlotProvider>
       <SettingsSection
         id="ssh"

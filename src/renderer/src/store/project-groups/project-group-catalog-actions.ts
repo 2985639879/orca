@@ -1,4 +1,5 @@
 import type { StateCreator } from 'zustand'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import {
   projectGroupHookTrustHost,
   projectGroupHookTrustKey
@@ -74,11 +75,13 @@ export function createProjectGroupCatalogActions(
       try {
         const target = { kind: 'local' as const }
         const fence = claimHostCatalogFence(get, 'project-groups', target)
-        applyCatalog(await fetchProjectGroupCatalogForTarget(target), fence)
+        if (!isWindowsRemoteClient()) {
+          applyCatalog(await fetchProjectGroupCatalogForTarget(target), fence)
+        }
       } catch (err) {
         console.error('Failed to fetch local project groups for all-host load:', err)
       }
-      if (options?.remoteHosts === 'skip') {
+      if (options?.remoteHosts === 'skip' && !isWindowsRemoteClient()) {
         return
       }
       await loadRuntimeHostCatalogs(get, 'project-groups', async (target, fence) => {

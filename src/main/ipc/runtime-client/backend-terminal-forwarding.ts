@@ -5,6 +5,7 @@ import {
   type IpcMainInvokeEvent,
   type WebContents
 } from 'electron'
+import { isWindowsRemoteClient } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import {
   BACKEND_RUNTIME_TERMINAL_INVOKE_METHOD,
   BACKEND_RUNTIME_TERMINAL_NOTIFY_METHOD,
@@ -64,6 +65,9 @@ export function createBackendTerminalForwarder(
     event: IpcMainInvokeEvent,
     args: unknown[]
   ): Promise<unknown> => {
+    if (isWindowsRemoteClient()) {
+      throw new Error('Local terminal IPC is disabled on the Windows remote client')
+    }
     if (event.sender.isDestroyed() || !isCurrentMainFrame(event)) {
       throw new Error(`Terminal IPC call (${channel}) must originate from the current main frame`)
     }

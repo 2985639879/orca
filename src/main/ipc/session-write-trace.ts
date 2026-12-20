@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { assertWindowsRemoteClientHostAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
@@ -161,6 +162,7 @@ export function registerSessionReadAndFlushHandlers(
         readonly deferHydrationConfirm?: boolean
       } | null
     ) => {
+      assertWindowsRemoteClientHostAllowed(hostId)
       await runtime.windowOwnership?.ready
 
       await runtime.remoteServerLayouts?.partitions.ready()
