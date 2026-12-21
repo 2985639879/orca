@@ -11,6 +11,7 @@ import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '../rpc/compatibility/runtime-capability-proof'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
+  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget,
   type RowLessSource as RuntimeLinearSettings
 } from '@/runtime/hosts/selection/default-creation-host'
@@ -61,7 +62,16 @@ export function linearReadForce(options?: LinearReadOptions): { force: true } | 
 }
 
 export function getLinearRuntimeTarget(source: RuntimeLinearSettings): RuntimeClientTarget {
-  return rowLessSourceTarget(source)
+  const target = rowLessSourceTarget(source)
+  if (isUnavailableRuntimeClientTarget(target)) {
+    throw new Error(
+      translate(
+        'auto.runtime.errors.linear.serverRequired',
+        'Pair a Linux Orca server before configuring Linear.'
+      )
+    )
+  }
+  return target
 }
 
 function normalizeLinearIssueCollectionResult(

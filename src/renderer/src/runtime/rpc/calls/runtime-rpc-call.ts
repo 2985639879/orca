@@ -22,6 +22,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { ensureRuntimeEnvironmentCompatible } from '../compatibility/runtime-compatibility-probe'
 import { clearRuntimeCompatibilityCache } from '../compatibility/runtime-compatibility-cache'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/default-creation-host'
 import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import {
   relistRelayedWslHostAfterRefusal,
@@ -124,6 +125,12 @@ export async function callRuntimeRpcResponse<TResult>(
 ): Promise<RuntimeRpcSuccess<TResult>> {
   // Captured before any await: whether a person asked for it decides what it may wake.
   const person = options.wake ?? isPersonCall(target, params, options)
+  if (
+    isWindowsRemoteClient() &&
+    (target.kind === 'local' || isUnavailableRuntimeClientTarget(target))
+  ) {
+    throw new Error('Local runtime is disabled on the Windows remote client')
+  }
   try {
     const response = await callRuntimeRpcResponseOnce<TResult>(target, method, params, {
       ...options,
@@ -240,7 +247,10 @@ async function callRuntimeRpcResponseOnce<TResult>(
     : selectedParams
   target[runtimeRequestGuard]?.assertCurrent()
   options.beforeSend?.()
-  if (target.kind === 'local' && isWindowsRemoteClient()) {
+  if (
+    isWindowsRemoteClient() &&
+    (target.kind === 'local' || isUnavailableRuntimeClientTarget(target))
+  ) {
     throw new Error('Local runtime is disabled on the Windows remote client')
   }
   const response =

@@ -214,6 +214,7 @@ export function useWindowsTerminalCapabilities(
         : { kind: 'local' },
     [targetKind, targetEnvironmentId]
   )
+  const canLoadTarget = !(targetKind === 'environment' && !targetEnvironmentId)
   const resolvedOwnerKey = resolveWindowsTerminalCapabilityCacheKey({
     ownerKey,
     target: resolvedTarget,
@@ -227,7 +228,7 @@ export function useWindowsTerminalCapabilities(
   }))
 
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !canLoadTarget) {
       setState({ ownerKey: resolvedOwnerKey, capabilities: UNAVAILABLE_CAPABILITIES })
       return
     }
@@ -295,6 +296,7 @@ export function useWindowsTerminalCapabilities(
     }
   }, [
     enabled,
+    canLoadTarget,
     forceRefreshOnMount,
     resolvedOwnerKey,
     resolvedTarget,

@@ -121,6 +121,7 @@ export type TerminalState = {
   defaultTerminalTabsAppliedByWorktreeId: Record<string, true>
   closedTerminalTabTombstonesByTabId: ClosedTerminalTabTombstonesByTabId
   hydrationSucceeded: boolean
+  windowsRemoteWindowStartupFailed: boolean
   pendingReconnectWorktreeIds: string[]
   pendingReconnectTabByWorktree: Record<string, string[]>
   /** Prior daemon/relay identities are wake hints; they are not proof of current liveness. */

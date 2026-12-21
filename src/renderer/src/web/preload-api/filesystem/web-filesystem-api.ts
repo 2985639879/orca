@@ -65,6 +65,7 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     },
     grantRuntimeFilePreview,
     // Never minted here, so no viewer asks.
+    readConvertedImageSource: async () => new Uint8Array(),
     readPreviewRange: async () => {
       throw new Error('Preview ranges are not available in the web client')
     },

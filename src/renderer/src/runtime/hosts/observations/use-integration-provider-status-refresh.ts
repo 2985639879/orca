@@ -47,6 +47,7 @@ export function useIntegrationProviderStatusRefresh(
   const usesStorePreflight =
     !reviewHostScope || (reviewHostScope.available && storeOwnsReviewTarget === true)
   const providerRuntimeContextKey = useEnvironmentRuntimeContextKey(environmentId)
+  const noPairedServer = environmentId === null && hostScope?.available === false
   const preflightStatusCurrent = preflightStatusContextKey === expectedPreflightContextKey
   const linearStatusCurrent = linearStatusContextKey === providerRuntimeContextKey
   const jiraStatusCurrent = jiraStatusContextKey === providerRuntimeContextKey
@@ -73,13 +74,17 @@ export function useIntegrationProviderStatusRefresh(
   }, [expectedPreflightContextKey, refreshPreflightStatus, usesStorePreflight])
 
   useEffect(() => {
-    if (!skipTaskTrackers && (!linearStatusCurrent || !linearStatusChecked)) {
+    if (!noPairedServer && !skipTaskTrackers && (!linearStatusCurrent || !linearStatusChecked)) {
       void checkLinearConnection()
     }
-    if (!skipTaskTrackers && (!jiraStatusCurrent || !jiraStatusChecked)) {
+    if (!noPairedServer && !skipTaskTrackers && (!jiraStatusCurrent || !jiraStatusChecked)) {
       void checkJiraConnection()
     }
-    if (usesStorePreflight && (!preflightStatusCurrent || !preflightStatusChecked)) {
+    if (
+      !noPairedServer &&
+      usesStorePreflight &&
+      (!preflightStatusCurrent || !preflightStatusChecked)
+    ) {
       void refreshPreflightStatus()
     }
   }, [
@@ -90,6 +95,7 @@ export function useIntegrationProviderStatusRefresh(
     jiraStatusChecked,
     jiraStatusCurrent,
     jiraStatusContextKey,
+    noPairedServer,
     linearStatusChecked,
     linearStatusCurrent,
     linearStatusContextKey,

@@ -2,6 +2,7 @@ import type { LinearIssueData } from './linear-issue-read'
 import { isIntegrationCredentialDecryptionError } from '../../../../../shared/secure-storage/integration-credential-errors'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import {
+  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget,
   type RowLessSource
 } from '@/runtime/hosts/selection/default-creation-host'
@@ -87,7 +88,9 @@ export function linearHandlerRejectedWorkspaces(
     return []
   }
   // Transport authentication can fail before the Linear handler ever runs.
-  return rowLessSourceTarget(source).kind === 'local' ||
+  const target = rowLessSourceTarget(source)
+  return target.kind === 'local' ||
+    isUnavailableRuntimeClientTarget(target) ||
     (error instanceof RuntimeRpcCallError && error.code === 'runtime_error')
     ? [workspaceId]
     : []

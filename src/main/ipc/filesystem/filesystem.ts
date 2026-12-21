@@ -14,6 +14,7 @@ const FILESYSTEM_READ_CHANNELS = [
   'fs:readDir',
   'fs:readFile',
   'fs:readPreviewRange',
+  'fs:readConvertedImageSource',
   'fs:grantRuntimeFilePreview',
   'fs:listMarkdownDocuments',
   'fs:stat',

@@ -1,5 +1,8 @@
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import {
+  defaultScopeHost,
+  isUnavailableRuntimeClientTarget
+} from '@/runtime/hosts/selection/default-creation-host'
 import { getActiveWorkspaceOwnerTarget } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'
@@ -119,6 +122,17 @@ export const createPreflightSlice: StateCreator<AppState, [], [], PreflightSlice
     const preflightArgs = buildPreflightArgs(force, wake, context)
     if (preflightArgs && reuseWslHostedCli) {
       preflightArgs.reuseWslHostedCli = true
+    }
+    if (isUnavailableRuntimeClientTarget(runtimeTarget)) {
+      set({
+        preflightStatus: null,
+        preflightStatusChecked: true,
+        preflightStatusContextKey: contextKey,
+        preflightStatusLoading: false,
+        preflightStatusError: null,
+        preflightStatusHost: statusHost
+      })
+      return
     }
     // A background re-ask keeps the shown answer; only a Re-check or a new context shows checking.
     const revalidating =

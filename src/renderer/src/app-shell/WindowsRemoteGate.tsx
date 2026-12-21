@@ -6,12 +6,18 @@ import type { RuntimeHostAccessFailure } from '@/components/runtime-access/Runti
 import { defaultServerNameForAccessLink } from '../../../shared/remote-runtime/host-catalog/runtime-host-default-name'
 import { isListedRemoteServer } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { runtimeHostConnectionStateForEntry } from '../../../shared/remote-runtime/host-status/runtime-host-connection-state'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
+import { hydrateWindowsRemoteWindowStartup } from './startup/windows-remote-window-startup'
+import { RuntimeEnvironmentsPane } from '@/components/settings/runtime-environments/catalog/RuntimeEnvironmentsPane'
+import { RuntimeServersPageProvider } from '@/components/settings/runtime-environments/runtime-servers-page-context'
 
 export function WindowsRemoteGate({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const id = useAppStoreKey('settings', (settings) => settings?.activeRuntimeEnvironmentId)
+  const settings = useAppStoreKey('settings')
+  const id = settings?.activeRuntimeEnvironmentId
   const servers = useAppStoreKey('runtimeEnvironments').filter(isListedRemoteServer)
   const statuses = useAppStoreKey('runtimeStatusByEnvironmentId')
   const [loaded, setLoaded] = useState(false)
@@ -22,9 +28,11 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
   const [pairing, setPairing] = useState(false)
   const [error, setError] = useState('')
   const [restarting, setRestarting] = useState(false)
+  const [repairServers, setRepairServers] = useState(false)
   const attemptRef = useRef(0)
   const t = useTranslate()
   const hydrated = useAppStoreKey('hydrationSucceeded')
+  const startupFailed = useAppStoreKey('windowsRemoteWindowStartupFailed')
   const active = servers.find((server) => server.id === id)
   const connected = Boolean(
     active &&
@@ -63,8 +71,43 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
     }
   }, [id, t])
 
+  useEffect(() => {
+    if (!connected || hydrated || startupFailed || !isWindowsRemoteClient() || isMainWindow()) {
+      return
+    }
+    void hydrateWindowsRemoteWindowStartup()
+  }, [connected, hydrated, startupFailed])
+
   if (connected && hydrated) {
     return <>{children}</>
+  }
+
+  if (repairServers) {
+    return (
+      <div className="flex min-h-screen items-start justify-center overflow-y-auto scrollbar-sleek bg-background p-6">
+        <div className="w-full max-w-2xl space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-lg font-semibold">
+              {t('windowsRemoteGate.title', 'Connect to a Linux Orca server')}
+            </h1>
+            <Button variant="outline" onClick={() => setRepairServers(false)}>
+              {t('windowsRemoteGate.backToConnect', 'Back to server gate')}
+            </Button>
+          </div>
+          <RuntimeServersPageProvider>
+            {settings ? (
+              <RuntimeEnvironmentsPane
+                settings={settings}
+                setActiveRuntimeEnvironmentPreference={
+                  appStoreActions.setActiveRuntimeEnvironmentPreference
+                }
+                allowLocalRuntime={false}
+              />
+            ) : null}
+          </RuntimeServersPageProvider>
+        </div>
+      </div>
+    )
   }
 
   const connect = async (serverId: string, attempt: number): Promise<boolean> => {
@@ -97,9 +140,11 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
         return false
       }
       setError('')
-      if (previousId !== serverId || !useAppStore.getState().hydrationSucceeded) {
+      if (previousId !== serverId) {
         setRestarting(true)
         window.location.reload()
+      } else {
+        setRestarting(false)
       }
       return true
     } catch {
@@ -209,6 +254,11 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
         {loaded && !pairing && (
           <Button onClick={() => setPairing(true)}>
             {t('windowsRemoteGate.pair', 'Pair or repair server')}
+          </Button>
+        )}
+        {loaded && !pairing && (
+          <Button variant="outline" onClick={() => setRepairServers(true)}>
+            {t('windowsRemoteGate.manageServers', 'Manage paired servers')}
           </Button>
         )}
         {loaded && pairing && (

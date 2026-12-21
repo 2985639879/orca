@@ -10,7 +10,7 @@ import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useSettingsNavigationWindowsHost } from './use-settings-navigation-windows-host'
 import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { tryDefaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { useAppStore } from '@/store/index'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { hasDefaultWorktreeHostChoice } from '@/components/settings/general/default-worktree-host-search'
@@ -101,7 +101,7 @@ export function useSettingsNavigationMetadata(
       })
   )
   // Why: navigation is shared with the palette, which has no host picker.
-  const runtimeTarget = defaultScopeHost(settings)
+  const runtimeTarget = tryDefaultScopeHost(settings) ?? { kind: 'local' }
   const promptCacheTimerEnabled = settings?.promptCacheTimerEnabled === true
   const showZcodeCliSetup = useAppStoreKey('runtimeEnvironments', (fieldValue) =>
     isZcodeCliSetupVisible({

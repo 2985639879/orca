@@ -7,13 +7,11 @@ import {
 import { normalizeNativeChatAppearanceSettings } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { StateCreator } from 'zustand'
 import { assertWindowsServerIsLinux, isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { shouldSwitchDisconnectedWindowsServer } from './windows-disconnected-server-switch'
 import type { AppState } from '../../types'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { toast } from 'sonner'
-import {
-  clearRuntimeCompatibilityCache,
-  markRuntimeEnvironmentCompatible
-} from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
+import { markRuntimeEnvironmentCompatible } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { assertRuntimeStatusCompatible } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -241,7 +239,11 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     }
     const shouldPublish = ownerHydration.createSettingsPublicationFence(true)
     try {
-      clearRuntimeCompatibilityCache(nextId)
+      if (
+        await shouldSwitchDisconnectedWindowsServer({ get, set, shouldPublish, nextId, previousId })
+      ) {
+        return true
+      }
       await verifyRuntimeEnvironmentReachable(nextId)
       if (!shouldPublish()) {
         return true

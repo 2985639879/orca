@@ -15,6 +15,7 @@ import {
 import { getLinearCacheGeneration, getLinearMutationGeneration } from './linear-slice-request-state'
 import {
   defaultScopeSource,
+  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget
 } from '@/runtime/hosts/selection/default-creation-host'
 import type { RowLessSource } from '@/runtime/hosts/selection/default-creation-host'
@@ -74,7 +75,10 @@ export function getLinearTaskSourceScope(source: TaskSourceContext): LinearReadS
 }
 
 function buildLinearReadScope(source: RowLessSource, target: RuntimeClientTarget): LinearReadScope {
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const environmentId =
+    target.kind === 'environment' && !isUnavailableRuntimeClientTarget(target)
+      ? target.environmentId
+      : null
   const runtimeKey = getEnvironmentRuntimeContextKey(environmentId)
   const cachePrefix = source.kind === 'task-source' ? getTaskSourceCacheScope(source) : null
   return {

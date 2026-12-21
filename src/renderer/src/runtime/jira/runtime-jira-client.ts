@@ -27,15 +27,17 @@ import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import type { IntegrationHostWritePin } from '../rpc/environment-revisions/runtime-environment-revision'
 import { clearJiraImageCache } from './runtime-jira-image-cache'
 import { isRuntimeProviderSearchQueryWithinLimit } from '../issue-search/runtime-provider-search-bounds'
-import { rowLessSourceTarget } from '../hosts/selection/default-creation-host'
-import type { RowLessSource as RuntimeJiraSettings } from '../hosts/selection/default-creation-host'
+import {
+  isUnavailableRuntimeClientTarget,
+  rowLessSourceTarget,
+  type RowLessSource as RuntimeJiraSettings
+} from '../hosts/selection/default-creation-host'
 import { parseJiraConnectionStatus } from './runtime-jira-connection-status'
 import {
   captureJiraTargetRevision,
   invalidateInFlightJiraStatus,
   isSameJiraTargetRevision,
-  jiraListProjectsForTarget,
-  jiraStatusForTarget
+  jiraListProjectsForTarget
 } from './runtime-jira-project-client'
 
 import {
@@ -53,16 +55,18 @@ export type JiraConnectResult = { ok: true; viewer: JiraViewer } | { ok: false; 
 
 import type { JiraCommentResult } from './runtime-jira-detail-client'
 import { translate } from '@/i18n/i18n'
+import { jiraStatus, unavailableJiraConnect } from './runtime-jira-status'
 
-export async function jiraStatus(settings: RuntimeJiraSettings): Promise<JiraConnectionStatus> {
-  return jiraStatusForTarget(rowLessSourceTarget(settings))
-}
+export { jiraStatus }
 
 export async function jiraConnectForTarget(
   target: RuntimeClientTarget,
   args: JiraConnectArgs,
   pin?: IntegrationHostWritePin
 ): Promise<JiraConnectResult> {
+  if (isUnavailableRuntimeClientTarget(target)) {
+    return unavailableJiraConnect()
+  }
   const revision = captureJiraTargetRevision(target, pin)
   const result =
     target.kind === 'environment'

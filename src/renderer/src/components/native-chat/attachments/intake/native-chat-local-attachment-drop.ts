@@ -3,6 +3,7 @@ import {
   releaseBrowserAttachmentFiles
 } from '@/lib/files/drop/browser-attachment-files'
 import { basename } from '@/lib/path'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { userNamedFileAccess } from '@/lib/files/access/local-file-access'
 import { AGENT_SESSION_ATTACHMENT_MAX_BYTES } from '../../../../../../shared/agent-session/agent-session-attachments'
 import {
@@ -110,14 +111,20 @@ export async function attachNativeChatLocalAttachmentPaths(args: {
         const browserFile = readBrowserAttachmentFile(entry.path)
         const stats = browserFile
           ? { size: browserFile.size, isDirectory: false, mode: undefined }
-          : await window.api.fs.stat({ filePath: entry.path, access: userNamedFileAccess() })
-        if (stats.mode !== undefined && !stats.isDirectory && (stats.mode & 0o444) === 0) {
+          : isWindowsRemoteClient() && owner.kind === 'runtime-session'
+            ? null
+            : await window.api.fs.stat({ filePath: entry.path, access: userNamedFileAccess() })
+        if (stats && stats.mode !== undefined && !stats.isDirectory && (stats.mode & 0o444) === 0) {
           refused.push({ kind: 'permission-denied', name: basename(entry.path) })
           unreadable.push(entry.path)
           chips.drop(entry.chipId)
           continue
         }
-        if (owner.kind === 'runtime-session' && stats.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES) {
+        if (
+          stats &&
+          owner.kind === 'runtime-session' &&
+          stats.size > AGENT_SESSION_ATTACHMENT_MAX_BYTES
+        ) {
           refused.push({ kind: 'over-limit', name: basename(entry.path) })
           chips.drop(entry.chipId)
           releaseBrowserAttachmentFiles([entry.path])

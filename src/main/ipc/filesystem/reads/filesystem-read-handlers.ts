@@ -1,11 +1,6 @@
 import { classifyFilesystemDirectoryEntries } from '../../../filesystem/local-file-io/filesystem-symlink-directory-entries'
 import { registerSymlinkReadHandlers } from './filesystem-symlink-read-handlers'
 import { markdownDocumentsFromRelativePaths } from '../../../../shared/file-listing/markdown-document-paths'
-import {
-  capturePathExistence,
-  validatePathExistenceBatch,
-  type PathExistenceResult
-} from '../../../../shared/file-access/path-existence-batch'
 import { ipcMain } from 'electron'
 import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { readdir, stat } from 'node:fs/promises'
@@ -17,7 +12,6 @@ import { sortDirEntries } from '../../../../shared/file-listing/file-name-sort'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
 import { resolveRegisteredWorktreePath } from '../../worktrees/removal/registered-worktree-roots-cache'
 import type { LocalFileAccess } from '../../../../shared/file-access/local-file-access'
-import type { ConvertedImageDestination } from '../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import {
   resolveDesktopAuthorizedPath,
   resolveLocalFileRequestPath,
@@ -30,6 +24,9 @@ import { recordCrashBreadcrumb } from '../../../crash-reporting/breadcrumbs/cras
 import { buildReadDirErrorBreadcrumb, type ReadDirThrowSite } from './readdir-error-diagnostics'
 import type { FilesystemHandlerContext } from '../filesystem-handler-context'
 import { registerFilesystemChunkReadHandler } from './filesystem-chunk-read-handler'
+import { registerPathExistenceHandlers } from './filesystem-path-existence-handlers'
+import { registerConvertedImageSourceHandler } from './filesystem-converted-image-source-handler'
+import type { ConvertedImageDestination } from '../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { grantRemoteFilePreview, readLocalFilePreview } from '../../../media/media-preview-protocol'
 import { readPreviewGrantRange } from '../../../media/preview-grant-range-read'
 import { windowsFsPath } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -52,6 +49,8 @@ export function registerFilesystemReadHandlers(
 ): void {
   registerFilesystemChunkReadHandler(context, ipc)
   registerSymlinkReadHandlers(context, ipc)
+  registerConvertedImageSourceHandler(context, ipc)
+  registerPathExistenceHandlers(context, ipc)
   const { store } = context
 
   ipc.handle(
@@ -62,7 +61,6 @@ export function registerFilesystemReadHandlers(
         dirPath: string
         connectionId?: string
         followSymlinks?: boolean
-        /** A user act (open or Retry); may start a stopped WSL distro. */
         wakeWslDistro?: boolean
         access?: LocalFileAccess
       }
@@ -257,38 +255,6 @@ export function registerFilesystemReadHandlers(
       await import('../../../native-chat/image-conversion/converted-agent-image-save')
     return discardConvertedAgentImages(paths)
   })
-
-  ipc.handle(
-    'fs:pathsExist',
-    async (
-      _event,
-      args: { filePaths: string[]; connectionId?: string }
-    ): Promise<PathExistenceResult[]> => {
-      validatePathExistenceBatch(args.filePaths)
-      if (args.connectionId) {
-        throw new SshHostNotServedError(args.connectionId)
-      }
-      return Promise.all(
-        args.filePaths.map((filePath) =>
-          capturePathExistence(async () => {
-            try {
-              await guardWslUncPathAccess(filePath, async () =>
-                statWithoutArchiveLock(
-                  windowsFsPath(await resolveDesktopAuthorizedPath(filePath, store))
-                )
-              )
-              return true
-            } catch (error) {
-              if (isPathAbsentError(error)) {
-                return false
-              }
-              throw error
-            }
-          })
-        )
-      )
-    }
-  )
 
   ipc.handle(
     'fs:pathExists',

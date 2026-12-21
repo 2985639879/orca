@@ -3,7 +3,8 @@ import { translate } from '../../../../i18n/i18n'
 import { readBrowserAttachmentFile } from '@/lib/files/drop/browser-attachment-files'
 import { userNamedFileAccess } from '@/lib/files/access/local-file-access'
 import { readRuntimeFileBytes } from '@/runtime/files/reads/runtime-paged-file-read'
-import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
+import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import { withTimeoutResult } from '../../../../../../shared/concurrency/promise-timeout-fallback'
 import {
   isAgentConvertibleImagePath,
   type ConvertedImageDestination
@@ -52,18 +53,24 @@ function convertInWorker(bytes: ArrayBuffer): Promise<ArrayBuffer> {
 
 async function convertOne(path: string, destination: ConvertedImageDestination): Promise<string> {
   // A hung mount never settles the read; past the deadline the queue moves on and the file attaches as is.
-  const read = await withTimeout(
-    readRuntimeFileBytes(
-      { target: { kind: 'local' }, filePath: path, access: userNamedFileAccess() },
-      CONVERTIBLE_IMAGE_MAX_BYTES
-    ),
-    CONVERSION_TIMEOUT_MS,
-    { kind: 'unsupported' } as const
+  const result = await withTimeoutResult(
+    isWindowsRemoteClient()
+      ? window.api.fs.readConvertedImageSource({ filePath: path })
+      : readRuntimeFileBytes(
+          { target: { kind: 'local' }, filePath: path, access: userNamedFileAccess() },
+          CONVERTIBLE_IMAGE_MAX_BYTES
+        ).then((read) => {
+          if (read.kind !== 'ok') {
+            throw new Error('Image file is unreadable or too large')
+          }
+          return read.bytes
+        }),
+    CONVERSION_TIMEOUT_MS
   )
-  if (read.kind !== 'ok') {
+  if (!result.ok) {
     throw new Error('Image file is unreadable or too large')
   }
-  const jpeg = await convertInWorker(read.bytes.buffer)
+  const jpeg = await convertInWorker(result.value.buffer as ArrayBuffer)
   return window.api.fs.saveConvertedImage({
     name: basename(path),
     bytes: new Uint8Array(jpeg),

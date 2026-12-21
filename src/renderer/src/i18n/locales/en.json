@@ -22887,6 +22887,12 @@
       },
       "errors": {
         "hostChangedInFlight": "The host changed while {{method}} was in flight; refresh to see whether it ran.",
+        "jira": {
+          "serverRequired": "Pair a Linux Orca server before configuring Jira."
+        },
+        "linear": {
+          "serverRequired": "Pair a Linux Orca server before configuring Linear."
+        },
         "linearFilterUpdateRequired": "This remote runtime must be updated to filter Linear issues.",
         "quickOpenUpdateRequired": "Quick Open search requires a newer paired Orca host. Update the remote host and reconnect.",
         "remoteDownloadUpdateRequired": "Remote file download requires a newer Orca server. Update the headless server and try again."
@@ -35992,6 +35998,8 @@
     "loadingWorkspace": "Loading server workspace…",
     "loadingServers": "Loading servers…",
     "connect": "{{name}} · Connect",
-    "pair": "Pair or repair server"
+    "pair": "Pair or repair server",
+    "manageServers": "Manage paired servers",
+    "backToConnect": "Back to server gate"
   }
 }

@@ -33,7 +33,7 @@ import { NotificationStep } from '../../onboarding/NotificationStep'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { useEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { tryDefaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { useTranslate } from '@/i18n/use-translate'
 
 import { getLocalizedFeatureWallSetupChecklistCopy } from './feature-wall-setup-checklist-localized-copy'
@@ -275,16 +275,21 @@ function TaskSourcesAction({ hostScope }: { hostScope?: SettingsHostScope }): Re
   const checkJiraConnection = appStoreActions.checkJiraConnection
   const checkLinearConnection = appStoreActions.checkLinearConnection
   const settings = useAppStoreKey('settings')
-  const defaultHost = defaultScopeHost(settings)
+  const defaultHost = tryDefaultScopeHost(settings)
   const providerRuntimeContextKey = useEnvironmentRuntimeContextKey(
-    defaultHost.kind === 'environment' ? defaultHost.environmentId : null
+    defaultHost?.kind === 'environment' ? defaultHost.environmentId : null
   )
+  const hasDefaultHost = defaultHost !== null
 
   useEffect(() => {
+    if (!hasDefaultHost) {
+      return
+    }
     void refreshPreflightStatus()
     void checkJiraConnection()
     void checkLinearConnection()
   }, [
+    hasDefaultHost,
     refreshPreflightStatus,
     checkJiraConnection,
     checkLinearConnection,
@@ -293,7 +298,7 @@ function TaskSourcesAction({ hostScope }: { hostScope?: SettingsHostScope }): Re
 
   return (
     <div className="space-y-5">
-      <ConnectIntegrationsList hostScope={hostScope} defaultHost={defaultHost} />
+      <ConnectIntegrationsList hostScope={hostScope} defaultHost={defaultHost ?? undefined} />
     </div>
   )
 }

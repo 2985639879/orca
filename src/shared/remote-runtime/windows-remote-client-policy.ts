@@ -28,27 +28,25 @@ export function isWindowsRemoteImageConversionAllowed(
   return destination === 'temp' && purpose === 'runtime-upload'
 }
 
-/**
- * Client-side file bytes that are only staged or streamed to a paired remote server, plus
- * renderer metadata and preview grants backed by one. Every other `fs:` channel is local.
- */
-const RUNTIME_UPLOAD_CLIENT_CHANNELS = /^fs:(?:uploadPathsToAgentSessionAttachments|abortAgentSessionAttachmentUpload)$/
+type WindowsRemoteFileMechanism = 'staging' | 'preview' | 'conversion'
 
-function isWindowsRemoteFileChannel(channel: string): boolean {
-  return (
-    RUNTIME_UPLOAD_CLIENT_CHANNELS.test(channel) ||
-    channel === 'fs:stageExternalPathsForRuntimeUpload' ||
-    channel === 'fs:uploadExternalFileToRuntime' ||
-    channel === 'fs:resolveDroppedPathsForAgent' ||
-    channel === 'fs:saveConvertedImage' ||
-    channel === 'fs:discardConvertedImages' ||
-    isWindowsRemoteFilePreviewAllowed(channel) ||
-    channel === 'fs:stat' ||
-    channel === 'fs:pathExists' ||
-    channel === 'fs:pathsExist' ||
-    channel === 'fs:readFile' ||
-    channel === 'fs:readFileChunk'
-  )
+function windowsRemoteFileMechanism(channel: string): WindowsRemoteFileMechanism | null {
+  switch (channel) {
+    case 'fs:uploadPathsToAgentSessionAttachments':
+    case 'fs:abortAgentSessionAttachmentUpload':
+    case 'fs:stageExternalPathsForRuntimeUpload':
+    case 'fs:uploadExternalFileToRuntime':
+      return 'staging'
+    case 'fs:grantRuntimeFilePreview':
+    case 'fs:readPreviewRange':
+      return 'preview'
+    case 'fs:saveConvertedImage':
+    case 'fs:discardConvertedImages':
+    case 'fs:readConvertedImageSource':
+      return 'conversion'
+    default:
+      return null
+  }
 }
 
 /** Rooted at this computer: native folders, processes, terminals, local catalogs, and local SSH/WSL hosts. */
@@ -107,7 +105,7 @@ export function assertWindowsRemoteExecutionChannelAllowed(
   if (
     isWindowsRemoteClient(platform) &&
     LOCAL_EXECUTION_IPC_CHANNELS.test(channel) &&
-    !(channel.startsWith('fs:') && isWindowsRemoteFileChannel(channel))
+    !(channel.startsWith('fs:') && windowsRemoteFileMechanism(channel) !== null)
   ) {
     throw new Error(`Local execution IPC (${channel}) is disabled on the Windows remote client`)
   }

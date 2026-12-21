@@ -77,6 +77,8 @@ export const fsApi = {
   }> => ipcRenderer.invoke('fs:readFile', args),
   readPreviewRange: (args: { url: string; offset: number; length: number }): Promise<Uint8Array> =>
     ipcRenderer.invoke('fs:readPreviewRange', args),
+  readConvertedImageSource: (args: { filePath: string }): Promise<Uint8Array> =>
+    ipcRenderer.invoke('fs:readConvertedImageSource', args),
   grantRuntimeFilePreview: (
     args: RemoteFilePreviewAddress
   ): Promise<{

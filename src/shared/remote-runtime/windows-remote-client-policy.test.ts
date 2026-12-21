@@ -16,7 +16,7 @@ describe('Windows remote client host boundary', () => {
     expect(() => assertWindowsRemoteClientHostAllowed(null, 'linux')).not.toThrow()
   })
 
-  it('refuses this computer IPC while allowing the runtime upload channels', () => {
+  it('refuses this computer IPC while allowing only remote staging, preview, and conversion channels', () => {
     for (const channel of [
       'repos:add',
       'repos:pickFolders',
@@ -30,9 +30,34 @@ describe('Windows remote client host boundary', () => {
       expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'win32')).toThrow(channel)
       expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'linux')).not.toThrow()
     }
-    expect(() =>
-      assertWindowsRemoteExecutionChannelAllowed('fs:uploadExternalFileToRuntime', 'win32')
-    ).not.toThrow()
+    for (const channel of [
+      'fs:uploadPathsToAgentSessionAttachments',
+      'fs:abortAgentSessionAttachmentUpload',
+      'fs:stageExternalPathsForRuntimeUpload',
+      'fs:uploadExternalFileToRuntime',
+      'fs:grantRuntimeFilePreview',
+      'fs:readPreviewRange',
+      'fs:readConvertedImageSource',
+      'fs:saveConvertedImage',
+      'fs:discardConvertedImages'
+    ]) {
+      expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'win32')).not.toThrow(
+        channel
+      )
+    }
+    for (const channel of [
+      'fs:stat',
+      'fs:pathExists',
+      'fs:pathsExist',
+      'fs:readFile',
+      'fs:readFileChunk',
+      'fs:readDir',
+      'fs:writeFile',
+      'fs:deletePath',
+      'fs:resolveDroppedPathsForAgent'
+    ]) {
+      expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'win32')).toThrow(channel)
+    }
     expect(() => assertWindowsRemoteExecutionChannelAllowed('runtime:call', 'win32')).not.toThrow()
   })
 

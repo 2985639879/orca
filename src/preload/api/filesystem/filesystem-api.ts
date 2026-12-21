@@ -98,6 +98,8 @@ export type FilesystemApi = {
     }>
     /** A PDF preview's bytes, for the renderer that minted its orca-media URL only. */
     readPreviewRange: (args: { url: string; offset: number; length: number }) => Promise<Uint8Array>
+    /** Narrow local read for the user-named HEIC/HEIF/TIFF being converted before upload. */
+    readConvertedImageSource: (args: { filePath: string }) => Promise<Uint8Array>
     grantRuntimeFilePreview: (args: RemoteFilePreviewAddress) => Promise<{
       content: string
       isBinary: true

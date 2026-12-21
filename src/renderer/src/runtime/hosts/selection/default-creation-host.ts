@@ -8,12 +8,25 @@ import { taskSourceRuntimeTarget } from '../../../lib/work-items/task-source-run
 
 type DefaultHostSettings = Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
 
+const UNAVAILABLE_WINDOWS_REMOTE_TARGET: RuntimeClientTarget = {
+  kind: 'environment',
+  environmentId: ''
+}
+
+export function isUnavailableRuntimeClientTarget(target: RuntimeClientTarget): boolean {
+  return target.kind === 'environment' && target.environmentId.trim() === ''
+}
+
 function readDefaultHost(settings: DefaultHostSettings): RuntimeClientTarget {
   const target = ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(settings))
-  if (target?.kind === 'environment' || !isWindowsRemoteClient()) {
-    return target ?? { kind: 'local' }
+  if (target?.kind === 'environment') {
+    return target
   }
-  throw new Error('Pair a Linux Orca server before choosing a project host')
+  return isWindowsRemoteClient() ? UNAVAILABLE_WINDOWS_REMOTE_TARGET : (target ?? { kind: 'local' })
+}
+
+function isAvailableHost(target: RuntimeClientTarget): boolean {
+  return !isUnavailableRuntimeClientTarget(target)
 }
 
 /**
@@ -21,23 +34,24 @@ function readDefaultHost(settings: DefaultHostSettings): RuntimeClientTarget {
  * everything else routes by the resource's owner.
  */
 export function defaultCreationHost(settings: DefaultHostSettings): RuntimeClientTarget {
-  return readDefaultHost(settings)
+  const target = readDefaultHost(settings)
+  if (!isAvailableHost(target)) {
+    throw new Error('Pair a Linux Orca server before choosing a project host')
+  }
+  return target
 }
 
 /**
  * Initial host of a row-less source (Linear, Jira) or a settings scope, until the page's own host
- * picker overrides it.
+ * picker overrides it. Windows remote targets without a paired server are represented explicitly.
  */
 export function defaultScopeHost(settings: DefaultHostSettings): RuntimeClientTarget {
   return readDefaultHost(settings)
 }
 
 export function tryDefaultScopeHost(settings: DefaultHostSettings): RuntimeClientTarget | null {
-  try {
-    return defaultScopeHost(settings)
-  } catch {
-    return null
-  }
+  const target = readDefaultHost(settings)
+  return isAvailableHost(target) ? target : null
 }
 
 /** "No source chosen yet": a row-less source that runs on the default scope host. */
