@@ -38,10 +38,7 @@ import type { OnboardingState } from '../../../../shared/onboarding/onboarding-s
 import { primeTerminalWebglForRestoredSession } from '../../lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
-import {
-  ipcOrRuntimeTargetForHostId,
-  runtimeTargetEnvironmentId
-} from '@/runtime/rpc/targets/runtime-client-target'
+import { runtimeTargetEnvironmentIdForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { restoreStartupSshConnections } from './windows-remote-startup-ssh'
 import { refreshStartupHydrationWorktrees } from './windows-remote-startup-session'
 import {
@@ -93,10 +90,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         keybindingsPromise.catch(() => {})
         await settingsPromise
-        const target = ipcOrRuntimeTargetForHostId(
+        const id = runtimeTargetEnvironmentIdForHostId(
           getSettingsFocusedExecutionHostId(useAppStore.getState().settings)
         )
-        const id = target ? runtimeTargetEnvironmentId(target) : null
         if (cancelled) {
           return
         }

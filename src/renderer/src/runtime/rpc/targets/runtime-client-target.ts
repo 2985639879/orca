@@ -35,6 +35,13 @@ export function runtimeTargetEnvironmentId(target: RuntimeClientTarget): string 
   return target.kind === 'environment' ? target.environmentId : null
 }
 
+export function runtimeTargetEnvironmentIdForHostId(
+  hostId: ExecutionHostId | null | undefined
+): string | null {
+  const target = ipcOrRuntimeTargetForHostId(hostId)
+  return target ? runtimeTargetEnvironmentId(target) : null
+}
+
 /**
  * Transport to the host that owns a row: a server's own runtime, or this app for local and `ssh:`
  * rows (this app serves no SSH route, so its IPC refuses those). `null` when the id names no
