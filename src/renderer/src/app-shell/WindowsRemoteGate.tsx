@@ -16,7 +16,10 @@ import { RuntimeEnvironmentsPane } from '@/components/settings/runtime-environme
 import { RuntimeServersPageProvider } from '@/components/settings/runtime-environments/runtime-servers-page-context'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { getSettingsFocusedExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  ipcOrRuntimeTargetForHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 
 function selectedWindowsRemoteServerId(
   settings: Parameters<typeof getSettingsFocusedExecutionHostId>[0]

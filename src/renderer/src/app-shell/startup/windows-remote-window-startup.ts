@@ -14,7 +14,10 @@ import { hydratePersistedUIAfterStartupRead } from './startup-ui-hydration'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
 import { publishWindowsRemoteStartupView } from './windows-remote-startup-view'
 import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  ipcOrRuntimeTargetForHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 import type { WindowsRemoteWindowStartupDependencies } from './windows-remote-window-startup-types'
 
 export type {

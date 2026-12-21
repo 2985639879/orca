@@ -237,7 +237,9 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     if (isWindowsRemoteClient() && !nextId) {
       return false
     }
-    const previousTarget = ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(get().settings))
+    const previousTarget = ipcOrRuntimeTargetForHostId(
+      getSettingsFocusedExecutionHostId(get().settings)
+    )
     const previousId = previousTarget ? runtimeTargetEnvironmentId(previousTarget) : null
     if (previousId === nextId) {
       return true

@@ -3,7 +3,10 @@ import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { logRendererStartupDiagnostic } from '../../startup/startup-diagnostics'
 import { useAppStore } from '../../store/index'
 import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  ipcOrRuntimeTargetForHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 import type { StartupActions } from './startup-actions-selector'
 
 export async function verifyWindowsRemoteServerId(

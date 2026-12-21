@@ -23,7 +23,10 @@ import { publishWindowsRemoteStartupView } from './windows-remote-startup-view'
 import { refreshTerminalProviderSnapshotCapabilities } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-capability'
 import { collectTerminalProviderSnapshotPtyIds } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-pty-inventory'
 import { probeTerminalProviderGoneSessions } from '../../components/terminal/provider-snapshots/terminal-provider-gone-sessions'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import {
+  getSettingsFocusedExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import { listRuntimeSessionHostsForStartup } from './startup-runtime-session-hosts'
 import { wslMovedSessionReadApi } from '../../store/repos/wsl-moved-local-session-rows'
 import { ensureLocalRuntimeCapabilities } from '../../runtime/hosts/capabilities/local-runtime-capabilities'
@@ -35,8 +38,10 @@ import type { OnboardingState } from '../../../../shared/onboarding/onboarding-s
 import { primeTerminalWebglForRestoredSession } from '../../lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
-import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  ipcOrRuntimeTargetForHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 import { restoreStartupSshConnections } from './windows-remote-startup-ssh'
 import { refreshStartupHydrationWorktrees } from './windows-remote-startup-session'
 import {
