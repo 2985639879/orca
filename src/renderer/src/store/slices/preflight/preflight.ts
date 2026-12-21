@@ -1,8 +1,6 @@
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import {
-  defaultScopeHost,
-  isUnavailableRuntimeClientTarget
-} from '@/runtime/hosts/selection/default-creation-host'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/unavailable-runtime-client-target'
 import { getActiveWorkspaceOwnerTarget } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'

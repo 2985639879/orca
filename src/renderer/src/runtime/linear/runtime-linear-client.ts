@@ -10,8 +10,8 @@ import type {
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { runtimeEnvironmentSupportsCapability } from '../rpc/compatibility/runtime-capability-proof'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/unavailable-runtime-client-target'
 import {
-  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget,
   type RowLessSource as RuntimeLinearSettings
 } from '@/runtime/hosts/selection/default-creation-host'

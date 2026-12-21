@@ -13,9 +13,9 @@ import {
   getEnvironmentRuntimeContextKey
 } from '@/runtime/hosts/observations/provider-runtime-context'
 import { getLinearCacheGeneration, getLinearMutationGeneration } from './linear-slice-request-state'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/unavailable-runtime-client-target'
 import {
   defaultScopeSource,
-  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget
 } from '@/runtime/hosts/selection/default-creation-host'
 import type { RowLessSource } from '@/runtime/hosts/selection/default-creation-host'

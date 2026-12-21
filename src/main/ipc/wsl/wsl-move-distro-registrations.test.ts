@@ -19,6 +19,16 @@ vi.mock('../../wsl/host-lifecycle/wsl-host-gate', () => ({
   wslHostsOptedIn: () => true,
   wslHostsServing: () => gate.serving
 }))
+vi.mock('../../../shared/remote-runtime/windows-remote-client-policy', async () => {
+  const actual = await vi.importActual<
+    typeof import('../../../shared/remote-runtime/windows-remote-client-policy')
+  >('../../../shared/remote-runtime/windows-remote-client-policy')
+  return {
+    ...actual,
+    assertWindowsRemoteExecutionChannelAllowed: (channel: string) =>
+      actual.assertWindowsRemoteExecutionChannelAllowed(channel, 'linux')
+  }
+})
 const LXSS = [
   'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{11111111-1111-1111-1111-111111111111}',
   '    DistributionName    REG_SZ    Ubuntu',

@@ -35,6 +35,7 @@ import type { OnboardingState } from '../../../../shared/onboarding/onboarding-s
 import { primeTerminalWebglForRestoredSession } from '../../lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
+import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
 import { restoreStartupSshConnections } from './windows-remote-startup-ssh'
 import { refreshStartupHydrationWorktrees } from './windows-remote-startup-session'
 import {
@@ -86,7 +87,7 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         keybindingsPromise.catch(() => {})
         await settingsPromise
-        const id = useAppStore.getState().settings?.activeRuntimeEnvironmentId
+        const id = selectedRuntimeEnvironmentId(useAppStore.getState().settings)
         if (cancelled) {
           return
         }

@@ -11,10 +11,8 @@ import {
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { projectMatchesRepo } from '../../../../../shared/project/project-repo-match'
 import { getIndexedRepoMap, getIndexedReposById } from '@/store/repos/repository-catalog-index'
-import {
-  defaultScopeHost,
-  isUnavailableRuntimeClientTarget
-} from '../selection/default-creation-host'
+import { defaultScopeHost } from '../selection/default-creation-host'
+import { isUnavailableRuntimeClientTarget } from '../selection/unavailable-runtime-client-target'
 import { getLocalProjectRuntimeWorkspace } from '../wsl/local-project-runtime-workspace'
 import { getMultiRepoFolder, getMultiRepoFolderRuntime } from './local-folder-runtime-context'
 import { getActiveWorkspaceOwnerTarget } from '../../../lib/workspace/ownership/resolved-worktree-execution-host'

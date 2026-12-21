@@ -55,7 +55,9 @@ async function convertOne(path: string, destination: ConvertedImageDestination):
   // A hung mount never settles the read; past the deadline the queue moves on and the file attaches as is.
   const result = await withTimeoutResult(
     isWindowsRemoteClient()
-      ? window.api.fs.readConvertedImageSource({ filePath: path })
+      ? window.api.fs
+          .readConvertedImageSource({ filePath: path })
+          .then((bytes) => new Uint8Array(bytes).buffer)
       : readRuntimeFileBytes(
           { target: { kind: 'local' }, filePath: path, access: userNamedFileAccess() },
           CONVERTIBLE_IMAGE_MAX_BYTES
@@ -63,14 +65,14 @@ async function convertOne(path: string, destination: ConvertedImageDestination):
           if (read.kind !== 'ok') {
             throw new Error('Image file is unreadable or too large')
           }
-          return read.bytes
+          return new Uint8Array(read.bytes).buffer
         }),
     CONVERSION_TIMEOUT_MS
   )
   if (!result.ok) {
     throw new Error('Image file is unreadable or too large')
   }
-  const jpeg = await convertInWorker(result.value.buffer as ArrayBuffer)
+  const jpeg = await convertInWorker(result.value)
   return window.api.fs.saveConvertedImage({
     name: basename(path),
     bytes: new Uint8Array(jpeg),

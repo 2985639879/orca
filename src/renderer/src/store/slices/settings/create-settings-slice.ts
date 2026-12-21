@@ -43,6 +43,7 @@ import {
 } from './worktree-visibility-settings-write'
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
 
 export type SettingsSlice = SettingsSearchState & {
   settings: GlobalSettings | null
@@ -233,7 +234,7 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     if (isWindowsRemoteClient() && !nextId) {
       return false
     }
-    const previousId = normalizeRuntimeEnvironmentId(get().settings?.activeRuntimeEnvironmentId)
+    const previousId = selectedRuntimeEnvironmentId(get().settings)
     if (previousId === nextId) {
       return true
     }

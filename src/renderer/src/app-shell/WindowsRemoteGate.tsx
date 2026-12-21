@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { RuntimeHostAccessForm } from '@/components/runtime-access/RuntimeHostAccessForm'
@@ -14,12 +14,167 @@ import { useTranslate } from '@/i18n/use-translate'
 import { hydrateWindowsRemoteWindowStartup } from './startup/windows-remote-window-startup'
 import { RuntimeEnvironmentsPane } from '@/components/settings/runtime-environments/catalog/RuntimeEnvironmentsPane'
 import { RuntimeServersPageProvider } from '@/components/settings/runtime-environments/runtime-servers-page-context'
+import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
+
+type ServerGateController = {
+  getAttempt: () => number
+  nextAttempt: () => number
+  setBusy: (busy: boolean) => void
+  setError: (message: string) => void
+  setFailure: (failure: RuntimeHostAccessFailure | null) => void
+  setPairing: (pairing: boolean) => void
+  setRestarting: (restarting: boolean) => void
+  translate: ReturnType<typeof useTranslate>
+}
+
+async function connectRemoteServer(
+  serverId: string,
+  attempt: number,
+  controller: ServerGateController
+): Promise<boolean> {
+  const isCurrent = (): boolean => attempt === controller.getAttempt()
+  const { setBusy, setError, setRestarting, translate } = controller
+  try {
+    const response = await window.api.runtimeEnvironments.getStatus({
+      selector: serverId,
+      timeoutMs: 15_000,
+      force: true
+    })
+    if (!isCurrent()) {
+      return false
+    }
+    if (!response.ok || response.result.hostPlatform !== 'linux') {
+      setError(
+        translate(
+          'windowsRemoteGate.unsupportedServer',
+          'Only Linux Orca servers are supported. Verify the server and try again.'
+        )
+      )
+      return false
+    }
+    const previousId = selectedRuntimeEnvironmentId(useAppStore.getState().settings)
+    const switched = await appStoreActions.setActiveRuntimeEnvironmentPreference(serverId)
+    if (switched === false) {
+      if (isCurrent()) {
+        setError(
+          translate(
+            'windowsRemoteGate.connectError',
+            'Server unavailable. Check its connection or re-pair.'
+          )
+        )
+      }
+      return false
+    }
+    const refreshed = await appStoreActions.refreshRuntimeEnvironmentStatus(serverId)
+    if (refreshed === false) {
+      if (isCurrent()) {
+        setError(
+          translate(
+            'windowsRemoteGate.connectError',
+            'Server unavailable. Check its connection or re-pair.'
+          )
+        )
+      }
+      return false
+    }
+    if (!isCurrent()) {
+      return false
+    }
+    setError('')
+    if (previousId !== serverId) {
+      setRestarting(true)
+      window.location.reload()
+    } else {
+      setRestarting(false)
+    }
+    return true
+  } catch {
+    if (isCurrent()) {
+      setError(
+        translate(
+          'windowsRemoteGate.connectError',
+          'Server unavailable. Check its connection or re-pair.'
+        )
+      )
+    }
+    return false
+  } finally {
+    if (isCurrent()) {
+      setBusy(false)
+    }
+  }
+}
+
+async function pairRemoteServer(
+  args: {
+    name: string
+    accessLink: string
+    allowLoopback: boolean
+    servers: Parameters<typeof defaultServerNameForAccessLink>[1]
+  },
+  attempt: number,
+  controller: ServerGateController
+): Promise<void> {
+  const isCurrent = (): boolean => attempt === controller.getAttempt()
+  const { setBusy, setError, setFailure, setPairing, translate } = controller
+  setBusy(true)
+  setFailure(null)
+  try {
+    const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
+      name: args.name.trim() || defaultServerNameForAccessLink(args.accessLink, args.servers),
+      pairingCode: args.accessLink.trim(),
+      allowLoopback: args.allowLoopback
+    })
+    if (!isCurrent()) {
+      return
+    }
+    if (!result.ok) {
+      setFailure(result)
+      return
+    }
+    appStoreActions.setRuntimeEnvironments(
+      (await window.api.runtimeEnvironments.list()).filter(isListedRemoteServer)
+    )
+    if (!isCurrent()) {
+      return
+    }
+    if (await connectRemoteServer(result.environment.id, attempt, controller)) {
+      setPairing(false)
+    }
+  } catch {
+    if (isCurrent()) {
+      setError(
+        translate(
+          'windowsRemoteGate.pairError',
+          'Could not connect to this server. Check its access link and try again.'
+        )
+      )
+    }
+  } finally {
+    if (isCurrent()) {
+      setBusy(false)
+    }
+  }
+}
 
 export function WindowsRemoteGate({ children }: { children: React.ReactNode }): React.JSX.Element {
   const settings = useAppStoreKey('settings')
-  const id = settings?.activeRuntimeEnvironmentId
+  const id = selectedRuntimeEnvironmentId(settings)
   const servers = useAppStoreKey('runtimeEnvironments').filter(isListedRemoteServer)
-  const statuses = useAppStoreKey('runtimeStatusByEnvironmentId')
+  const activeStatus = useRuntimeHostStatusSelector(
+    id,
+    useCallback((entry) => {
+      if (
+        !entry ||
+        entry.status?.hostPlatform !== 'linux' ||
+        runtimeHostConnectionStateForEntry(entry) !== 'connected'
+      ) {
+        return null
+      }
+      return { connected: true }
+    }, [])
+  )
   const [loaded, setLoaded] = useState(false)
   const [name, setName] = useState('')
   const [accessLink, setAccessLink] = useState('')
@@ -34,12 +189,7 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
   const hydrated = useAppStoreKey('hydrationSucceeded')
   const startupFailed = useAppStoreKey('windowsRemoteWindowStartupFailed')
   const active = servers.find((server) => server.id === id)
-  const connected = Boolean(
-    active &&
-    loaded &&
-    statuses.get(active.id)?.status?.hostPlatform === 'linux' &&
-    runtimeHostConnectionStateForEntry(statuses.get(active.id)) === 'connected'
-  )
+  const connected = Boolean(active && loaded && activeStatus)
 
   useEffect(() => {
     let cancelled = false
@@ -110,107 +260,26 @@ export function WindowsRemoteGate({ children }: { children: React.ReactNode }): 
     )
   }
 
-  const connect = async (serverId: string, attempt: number): Promise<boolean> => {
-    try {
-      const response = await window.api.runtimeEnvironments.getStatus({
-        selector: serverId,
-        timeoutMs: 15_000,
-        force: true
-      })
-      if (attempt !== attemptRef.current) {
-        return false
-      }
-      if (!response.ok || response.result.hostPlatform !== 'linux') {
-        setError(
-          t(
-            'windowsRemoteGate.unsupportedServer',
-            'Only Linux Orca servers are supported. Verify the server and try again.'
-          )
-        )
-        return false
-      }
-      const previousId = useAppStore.getState().settings?.activeRuntimeEnvironmentId
-      if (!(await appStoreActions.setActiveRuntimeEnvironmentPreference(serverId))) {
-        throw new Error('unreachable')
-      }
-      if (!(await appStoreActions.refreshRuntimeEnvironmentStatus(serverId))) {
-        throw new Error('unreachable')
-      }
-      if (attempt !== attemptRef.current) {
-        return false
-      }
-      setError('')
-      if (previousId !== serverId) {
-        setRestarting(true)
-        window.location.reload()
-      } else {
-        setRestarting(false)
-      }
-      return true
-    } catch {
-      if (attempt === attemptRef.current) {
-        setError(
-          t(
-            'windowsRemoteGate.connectError',
-            'Server unavailable. Check its connection or re-pair.'
-          )
-        )
-      }
-      return false
-    } finally {
-      if (attempt === attemptRef.current) {
-        setBusy(false)
-      }
-    }
+  const controller: ServerGateController = {
+    getAttempt: () => attemptRef.current,
+    nextAttempt: () => ++attemptRef.current,
+    setBusy,
+    setError,
+    setFailure,
+    setPairing,
+    setRestarting,
+    translate: t
   }
 
   const connectServer = async (serverId: string): Promise<boolean> => {
-    const attempt = ++attemptRef.current
+    const attempt = controller.nextAttempt()
     setBusy(true)
-    return connect(serverId, attempt)
+    return connectRemoteServer(serverId, attempt, controller)
   }
 
   const pair = async (allowLoopback: boolean): Promise<void> => {
-    const attempt = ++attemptRef.current
-    setBusy(true)
-    setFailure(null)
-    try {
-      const result = await window.api.runtimeEnvironments.verifyAndAddFromPairingCode({
-        name: name.trim() || defaultServerNameForAccessLink(accessLink, servers),
-        pairingCode: accessLink.trim(),
-        allowLoopback
-      })
-      if (attempt !== attemptRef.current) {
-        return
-      }
-      if (!result.ok) {
-        setFailure(result)
-        setBusy(false)
-        return
-      }
-      appStoreActions.setRuntimeEnvironments(
-        (await window.api.runtimeEnvironments.list()).filter(isListedRemoteServer)
-      )
-      if (attempt !== attemptRef.current) {
-        return
-      }
-      if (await connect(result.environment.id, attempt)) {
-        setPairing(false)
-      }
-    } catch {
-      if (attempt === attemptRef.current) {
-        setError(
-          t(
-            'windowsRemoteGate.pairError',
-            'Could not connect to this server. Check its access link and try again.'
-          )
-        )
-      }
-    } finally {
-      if (attempt === attemptRef.current) {
-        setBusy(false)
-      }
-    }
+    const attempt = controller.nextAttempt()
+    await pairRemoteServer({ name, accessLink, allowLoopback, servers }, attempt, controller)
   }
 
   return (

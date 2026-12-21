@@ -27,8 +27,8 @@ import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import type { IntegrationHostWritePin } from '../rpc/environment-revisions/runtime-environment-revision'
 import { clearJiraImageCache } from './runtime-jira-image-cache'
 import { isRuntimeProviderSearchQueryWithinLimit } from '../issue-search/runtime-provider-search-bounds'
+import { isUnavailableRuntimeClientTarget } from '../hosts/selection/unavailable-runtime-client-target'
 import {
-  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget,
   type RowLessSource as RuntimeJiraSettings
 } from '../hosts/selection/default-creation-host'

@@ -1,14 +1,10 @@
 import { translate } from '@/i18n/i18n'
 import type { JiraConnectionStatus } from '../../../../shared/jira/jira-types'
-import {
-  isUnavailableRuntimeClientTarget,
-  rowLessSourceTarget,
-  type RowLessSource as RuntimeJiraSettings
-} from '../hosts/selection/default-creation-host'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { isUnavailableRuntimeClientTarget } from '../hosts/selection/unavailable-runtime-client-target'
 import { jiraStatusForTarget } from './runtime-jira-project-client'
 
-export async function jiraStatus(settings: RuntimeJiraSettings): Promise<JiraConnectionStatus> {
-  const target = rowLessSourceTarget(settings)
+export async function jiraStatus(target: RuntimeClientTarget): Promise<JiraConnectionStatus> {
   if (isUnavailableRuntimeClientTarget(target)) {
     return { connected: false, viewer: null, sites: [], activeSiteId: null }
   }

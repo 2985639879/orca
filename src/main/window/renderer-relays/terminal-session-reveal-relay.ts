@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { ipcMain } from 'electron'
 import type { RuntimeNotifier } from '../../runtime/client/events/runtime-notifier-contract'
 import type { TerminalTabCreateReply } from '../../../shared/workspace-layout/terminal-surfaces/terminal-reveal-identity'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../../shared/remote-runtime/windows-remote-client-policy'
 import type { PtyRendererDelivery } from '../../ipc/pty/session'
 import {
   resolveRevealTargetWindow,
@@ -48,6 +49,7 @@ export function revealTerminalSessionInHoldingWindow(args: {
       reject(new Error('Terminal reveal timed out'))
     }, 10_000)
     const handler = (event: Electron.IpcMainEvent, reply: TerminalTabCreateReply): void => {
+      assertWindowsRemoteExecutionChannelAllowed('terminal:tabCreateReply')
       // Renderer-supplied request IDs confer no authority; only the holding window can satisfy reveal.
       if (event.sender !== targetWebContents || reply.requestId !== requestId) {
         return

@@ -1,4 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDefaultOnboardingState } from '../../../../shared/onboarding/onboarding-defaults'
+import {
+  getDefaultUIState,
+  getDefaultWorkspaceSession
+} from '../../../../shared/orca-profiles/constants'
+import type { AppState } from '@/store/types'
+import type { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/persistence/workspace-session-host-hydration'
+import type { WindowsRemoteWindowStartupDependencies } from './windows-remote-window-startup'
 
 const mocks = vi.hoisted(() => ({
   getState: vi.fn(),
@@ -37,37 +45,72 @@ import {
   resetWindowsRemoteWindowStartupForTests
 } from './windows-remote-window-startup'
 
-function dependencies(args: { state: Record<string, unknown>; verify?: boolean }) {
-  const api = {
-    ui: { get: vi.fn(async () => ({}) as never) },
-    onboarding: { get: vi.fn(async () => ({}) as never) }
+type TestState = {
+  hydrationSucceeded: boolean
+  windowsRemoteWindowStartupFailed: boolean
+  settings: AppState['settings']
+  wslMovedProjects: AppState['wslMovedProjects']
+  repos: AppState['repos']
+  setHydrationSucceeded: AppState['setHydrationSucceeded']
+  setTerminalStartupRestorationReady: AppState['setTerminalStartupRestorationReady']
+}
+
+function dependencies(args: { state: TestState; verify?: boolean }) {
+  const api: WindowsRemoteWindowStartupDependencies['windowApi'] = {
+    ui: { get: vi.fn(async () => getDefaultUIState()) },
+    onboarding: { get: vi.fn(async () => getDefaultOnboardingState()) }
   }
-  return {
-    getState: () => args.state as never,
+  const sessionRead: Awaited<ReturnType<typeof fetchWorkspaceSessionWithRuntimeHostOwners>> = {
+    session: getDefaultWorkspaceSession(),
+    runtimeHostIdByWorkspaceSessionKey: {},
+    contestedHostWorkspaceSessions: {},
+    contestedPrimaryHostBySessionKey: {},
+    hydratedRuntimeSessionHostIds: [],
+    hydratedMainOwnedSessionsByHost: {}
+  }
+  const sessionReadApi: NonNullable<
+    WindowsRemoteWindowStartupDependencies['sessionReadApi']
+  > = () => ({
+    get: vi.fn(async () => getDefaultWorkspaceSession())
+  })
+  const actions: WindowsRemoteWindowStartupDependencies['actions'] = {
+    fetchSettings: mocks.actions.fetchSettings,
+    fetchKeybindings: mocks.actions.fetchKeybindings,
+    hydratePersistedUI: mocks.actions.hydratePersistedUI,
+    fetchReposForAllHosts: mocks.actions.fetchReposForAllHosts,
+    awaitLocalRepoCatalogSettlement: mocks.actions.awaitLocalRepoCatalogSettlement,
+    fetchProjectGroupsForAllHosts: mocks.actions.fetchProjectGroupsForAllHosts,
+    fetchFolderWorkspacesForAllHosts: mocks.actions.fetchFolderWorkspacesForAllHosts,
+    hydrateWorkspaceSession: mocks.actions.hydrateWorkspaceSession,
+    hydrateTabsSession: mocks.actions.hydrateTabsSession,
+    hydrateEditorSession: mocks.actions.hydrateEditorSession,
+    hydrateBrowserSession: mocks.actions.hydrateBrowserSession,
+    pruneLastVisitedTimestamps: mocks.actions.pruneLastVisitedTimestamps,
+    seedActiveWorktreeLastVisitedIfMissing: mocks.actions.seedActiveWorktreeLastVisitedIfMissing
+  }
+  const deps = {
+    getState: () => args.state,
     setStartupFailed: () => {
       args.state.windowsRemoteWindowStartupFailed = true
     },
-    windowApi: api as never,
+    windowApi: api,
     listRuntimeSessionHosts: vi.fn(async () => ({
       hostIds: [],
       sshHostIdByRuntimeHostId: new Map()
     })),
     publishView: vi.fn(),
     dispatchEvent: vi.fn(() => true),
-    loadOnboarding: vi.fn(async () => ({})),
+    loadOnboarding: vi.fn(async () => getDefaultOnboardingState()),
     hydratePersistedUI: vi.fn(),
     hydrateSessionStores: vi.fn(),
-    actions: mocks.actions as never,
+    actions,
     verifyRemoteStartup: vi.fn(async () => args.verify !== false),
     prepareTerminalStartupRestoration: vi.fn(async () => {}),
-    fetchWorkspaceSession: vi.fn(async () => ({
-      session: {},
-      runtimeHostIdByWorkspaceSessionKey: {},
-      hydratedMainOwnedSessionsByHost: {}
-    })) as never,
-    sessionReadApi: vi.fn(() => ({ get: async () => ({}) as never })),
+    fetchWorkspaceSession: vi.fn(async () => sessionRead),
+    sessionReadApi,
     readStartupState: vi.fn(() => ({ wslMovedProjects: [], repos: [] }))
-  }
+  } satisfies WindowsRemoteWindowStartupDependencies
+  return deps
 }
 
 describe('Windows remote secondary-window startup', () => {
@@ -85,7 +128,15 @@ describe('Windows remote secondary-window startup', () => {
   })
 
   it('stops after a failed verification without allowing the gate to reload continuously', async () => {
-    const state = { hydrationSucceeded: false, windowsRemoteWindowStartupFailed: false }
+    const state: TestState = {
+      hydrationSucceeded: false,
+      windowsRemoteWindowStartupFailed: false,
+      settings: null,
+      wslMovedProjects: [],
+      repos: [],
+      setHydrationSucceeded: vi.fn(),
+      setTerminalStartupRestorationReady: vi.fn()
+    }
     const deps = dependencies({ state, verify: false })
 
     await expect(hydrateWindowsRemoteWindowStartup(deps)).resolves.toBe(false)
@@ -96,9 +147,12 @@ describe('Windows remote secondary-window startup', () => {
   })
 
   it('hydrates a secondary window to completion once verification succeeds', async () => {
-    const state = {
+    const state: TestState = {
       hydrationSucceeded: false,
       windowsRemoteWindowStartupFailed: false,
+      settings: null,
+      wslMovedProjects: [],
+      repos: [],
       setHydrationSucceeded: vi.fn((value: boolean) => {
         state.hydrationSucceeded = value
       }),

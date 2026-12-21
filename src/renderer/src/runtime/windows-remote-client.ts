@@ -12,15 +12,16 @@ export function isWindowsRemoteClient(): boolean {
   }
   if (typeof window !== 'undefined') {
     try {
-      const platform = window.api?.platform?.get?.()?.platform
-      if (platform) {
-        return isWindowsRemotePlatform(platform)
-      }
+      return isWindowsRemotePlatform(window.api?.platform?.get?.()?.platform)
     } catch {
       // Fall through to the user agent when the preload bridge is unavailable.
     }
   }
-  return typeof navigator !== 'undefined' && navigator.userAgent.includes('Windows')
+  return (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.userAgent === 'string' &&
+    navigator.userAgent.includes('Windows')
+  )
 }
 
 export function assertWindowsServerIsLinux(status: RuntimeStatus): void {

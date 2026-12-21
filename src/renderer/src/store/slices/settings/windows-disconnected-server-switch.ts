@@ -1,12 +1,13 @@
 import { runtimeHostConnectionStateForEntry } from '../../../../../shared/remote-runtime/host-status/runtime-host-connection-state'
-import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
-import { clearRuntimeCompatibilityCache } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
+import { assertWindowsServerIsLinux, isWindowsRemoteClient } from '@/runtime/windows-remote-client'
+import {
+  clearRuntimeCompatibilityCache,
+  markRuntimeEnvironmentCompatible
+} from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import { bumpProviderRuntimeSessionGeneration } from '@/runtime/hosts/observations/provider-runtime-context'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { unwrapRuntimeRpcResult } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { assertWindowsServerIsLinux } from '@/runtime/windows-remote-client'
 import { assertRuntimeStatusCompatible } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
-import { markRuntimeEnvironmentCompatible } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
 import type { AppState } from '../../types'
 
 type GetState = () => Pick<AppState, 'runtimeStatusByEnvironmentId' | 'settings'>

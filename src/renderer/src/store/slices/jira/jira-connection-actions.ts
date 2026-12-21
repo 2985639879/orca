@@ -22,7 +22,10 @@ import {
   jiraStatusUpdate,
   nextJiraStatusReadGeneration
 } from './jira-read-coordination'
-import { defaultScopeSource } from '@/runtime/hosts/selection/default-creation-host'
+import {
+  defaultScopeSource,
+  rowLessSourceTarget
+} from '@/runtime/hosts/selection/default-creation-host'
 
 type JiraConnectionActions = Pick<
   JiraSlice,
@@ -64,7 +67,7 @@ export function createJiraConnectionActions(
         set({ jiraStatusChecked: false })
       }
       try {
-        const status = await jiraStatus(defaultScopeSource(get().settings))
+        const status = await jiraStatus(rowLessSourceTarget(defaultScopeSource(get().settings)))
         if (
           mutationGeneration !== currentJiraMutationGeneration() ||
           !isCurrentJiraStatusRead(statusReadGeneration) ||
@@ -139,7 +142,7 @@ export function createJiraConnectionActions(
         ) {
           return result
         }
-        const status = await jiraStatus(defaultScopeSource(get().settings))
+        const status = await jiraStatus(rowLessSourceTarget(defaultScopeSource(get().settings)))
         if (
           isCurrentJiraMutation(requestGeneration) &&
           isCurrentJiraRuntimeContext(contextKey, get().settings)
@@ -177,7 +180,7 @@ export function createJiraConnectionActions(
         return
       }
       clearJiraInflightRequests()
-      const status = await jiraStatus(defaultScopeSource(get().settings))
+      const status = await jiraStatus(rowLessSourceTarget(defaultScopeSource(get().settings)))
       if (
         !isCurrentJiraMutation(requestGeneration) ||
         !isCurrentJiraRuntimeContext(contextKey, get().settings)

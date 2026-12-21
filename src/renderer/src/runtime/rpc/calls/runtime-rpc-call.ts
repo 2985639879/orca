@@ -22,7 +22,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { ensureRuntimeEnvironmentCompatible } from '../compatibility/runtime-compatibility-probe'
 import { clearRuntimeCompatibilityCache } from '../compatibility/runtime-compatibility-cache'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
-import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/default-creation-host'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/unavailable-runtime-client-target'
 import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import {
   relistRelayedWslHostAfterRefusal,

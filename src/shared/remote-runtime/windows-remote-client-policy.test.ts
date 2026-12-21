@@ -23,6 +23,7 @@ describe('Windows remote client host boundary', () => {
       'projects:create',
       'ssh:connect',
       'wsl:list',
+      'wslMove:distroRegistrations',
       'pty:create',
       'workspaceCleanup:run',
       'plugins:list'

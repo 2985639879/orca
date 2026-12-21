@@ -1,7 +1,8 @@
-import { useAppStore } from '../../store/index'
 import { isListedRemoteServer } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import { logRendererStartupDiagnostic } from '../../startup/startup-diagnostics'
+import { useAppStore } from '../../store/index'
+import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
 import type { StartupActions } from './startup-actions-selector'
 
 export async function verifyWindowsRemoteServerId(
@@ -28,7 +29,7 @@ export async function refreshWindowsRemoteStartup(
     // The pairing list refresh may have changed the saved id, so re-read after publishing it.
     const currentState = useAppStore.getState()
     const selected = environments.find(
-      (environment) => environment.id === currentState.settings?.activeRuntimeEnvironmentId
+      (environment) => environment.id === selectedRuntimeEnvironmentId(currentState.settings)
     )
     if (!selected || !(await isUsableLinuxServer(selected.id))) {
       return false

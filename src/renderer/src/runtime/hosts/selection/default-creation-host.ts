@@ -5,17 +5,14 @@ import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-clien
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { taskSourceRuntimeTarget } from '../../../lib/work-items/task-source-runtime-target'
+import {
+  isUnavailableRuntimeClientTarget,
+  UNAVAILABLE_WINDOWS_REMOTE_TARGET
+} from './unavailable-runtime-client-target'
+
+export { isUnavailableRuntimeClientTarget } from './unavailable-runtime-client-target'
 
 type DefaultHostSettings = Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
-
-const UNAVAILABLE_WINDOWS_REMOTE_TARGET: RuntimeClientTarget = {
-  kind: 'environment',
-  environmentId: ''
-}
-
-export function isUnavailableRuntimeClientTarget(target: RuntimeClientTarget): boolean {
-  return target.kind === 'environment' && target.environmentId.trim() === ''
-}
 
 function readDefaultHost(settings: DefaultHostSettings): RuntimeClientTarget {
   const target = ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(settings))

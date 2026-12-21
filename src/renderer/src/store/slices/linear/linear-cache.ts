@@ -1,8 +1,8 @@
 import type { LinearIssueData } from './linear-issue-read'
 import { isIntegrationCredentialDecryptionError } from '../../../../../shared/secure-storage/integration-credential-errors'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { isUnavailableRuntimeClientTarget } from '@/runtime/hosts/selection/unavailable-runtime-client-target'
 import {
-  isUnavailableRuntimeClientTarget,
   rowLessSourceTarget,
   type RowLessSource
 } from '@/runtime/hosts/selection/default-creation-host'

@@ -1,6 +1,5 @@
 import { appStoreActions } from '@/store/actions'
 import { useAppStore } from '@/store/index'
-import type { AppState } from '@/store/types'
 import {
   timeRendererStartupStep,
   timeRendererStartupSyncStep
@@ -9,70 +8,20 @@ import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/
 import { collectFolderWorkspaceKeysFromSession } from '../../lib/workspace/persistence/workspace-session-hydration-keys'
 import { seedHydratedMainOwnedSessionBaselines } from '../../lib/workspace/persistence/window-layout-copy-state'
 import { wslMovedSessionReadApi } from '../../store/repos/wsl-moved-local-session-rows'
-import type { WslMovedProject } from '../../../../shared/wsl-move/wsl-moved-project'
-import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
+import { getDefaultUIState } from '../../../../shared/orca-profiles/constants'
 import { listRuntimeSessionHostsForStartup } from './startup-runtime-session-hosts'
 import { hydratePersistedUIAfterStartupRead } from './startup-ui-hydration'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
 import { publishWindowsRemoteStartupView } from './windows-remote-startup-view'
+import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
+import type { WindowsRemoteWindowStartupDependencies } from './windows-remote-window-startup-types'
+
+export type {
+  WindowsRemoteWindowStartupDependencies,
+  WindowsRemoteWindowStartupState
+} from './windows-remote-window-startup-types'
 
 let inFlightWindowStartup: Promise<boolean> | null = null
-
-export type WindowsRemoteWindowStartupState = Pick<
-  AppState,
-  | 'hydrationSucceeded'
-  | 'windowsRemoteWindowStartupFailed'
-  | 'settings'
-  | 'wslMovedProjects'
-  | 'repos'
-  | 'setHydrationSucceeded'
-  | 'setTerminalStartupRestorationReady'
->
-
-export type WindowsRemoteWindowStartupDependencies = {
-  getState: () => WindowsRemoteWindowStartupState
-  setStartupFailed?: () => void
-  windowApi?: Pick<Window['api'], 'ui' | 'onboarding'>
-  listRuntimeSessionHosts?: typeof listRuntimeSessionHostsForStartup
-  publishView?: () => void
-  dispatchEvent?: (event: Event) => boolean
-  loadOnboarding?: () => Promise<unknown>
-  hydratePersistedUI?: (args: {
-    persistedUI: PersistedUIState
-    cancelled: false
-    hydratePersistedUI: (persistedUI: PersistedUIState) => void
-  }) => boolean | void
-  hydrateSessionStores?: (args: {
-    actions: WindowsRemoteWindowStartupDependencies['actions']
-    sessionRead: Awaited<ReturnType<typeof fetchWorkspaceSessionWithRuntimeHostOwners>>
-  }) => void
-  actions: Pick<
-    AppState,
-    | 'fetchSettings'
-    | 'fetchKeybindings'
-    | 'hydratePersistedUI'
-    | 'fetchReposForAllHosts'
-    | 'awaitLocalRepoCatalogSettlement'
-    | 'fetchProjectGroupsForAllHosts'
-    | 'fetchFolderWorkspacesForAllHosts'
-    | 'hydrateWorkspaceSession'
-    | 'hydrateTabsSession'
-    | 'hydrateEditorSession'
-    | 'hydrateBrowserSession'
-    | 'pruneLastVisitedTimestamps'
-    | 'seedActiveWorktreeLastVisitedIfMissing'
-  >
-  verifyRemoteStartup: (selectedId: string | null | undefined) => Promise<boolean>
-  prepareTerminalStartupRestoration: () => Promise<void>
-  fetchWorkspaceSession?: typeof fetchWorkspaceSessionWithRuntimeHostOwners
-  sessionReadApi?: (
-    projects: readonly WslMovedProject[]
-  ) => Parameters<typeof fetchWorkspaceSessionWithRuntimeHostOwners>[0]
-  readStartupState?: () => {
-    wslMovedProjects: AppState['wslMovedProjects']
-    repos: AppState['repos']
-  }
-}
 
 const defaultDependencies: WindowsRemoteWindowStartupDependencies = {
   getState: () => ({
@@ -91,9 +40,10 @@ const defaultDependencies: WindowsRemoteWindowStartupDependencies = {
   loadOnboarding: () => window.api.onboarding.get(),
   hydratePersistedUI: hydratePersistedUIAfterStartupRead,
   hydrateSessionStores: ({ actions, sessionRead }) => {
+    const wslMovedChatWorkspaceKeys: string[] = []
     const sessionHydrationOptions = {
       additionalValidWorkspaceKeys: collectFolderWorkspaceKeysFromSession(sessionRead.session),
-      wslMovedChatWorkspaceKeys: [] as string[]
+      wslMovedChatWorkspaceKeys
     }
     actions.hydrateWorkspaceSession(sessionRead.session, {
       ...sessionRead,
@@ -153,7 +103,7 @@ export function hydrateWindowsRemoteWindowStartup(
         actions.fetchSettings({ deferOwnerWorktreeVisibilityDefaults: true })
       )
       await timeRendererStartupStep('fetch-keybindings', () => actions.fetchKeybindings())
-      const activeId = dependencies.getState().settings?.activeRuntimeEnvironmentId
+      const activeId = selectedRuntimeEnvironmentId(dependencies.getState().settings)
       if (!(await dependencies.verifyRemoteStartup(activeId))) {
         markWindowsRemoteWindowStartupFailed(dependencies)
         return false
@@ -163,7 +113,7 @@ export function hydrateWindowsRemoteWindowStartup(
       const [persistedUI, startupRuntimeHosts, onboarding] = await Promise.all([
         timeRendererStartupStep(
           'ui-get',
-          () => windowApi?.ui.get() ?? Promise.resolve({} as PersistedUIState)
+          () => windowApi?.ui.get() ?? Promise.resolve(getDefaultUIState())
         ),
         (dependencies.listRuntimeSessionHosts ?? listRuntimeSessionHostsForStartup)(),
         timeRendererStartupStep(
