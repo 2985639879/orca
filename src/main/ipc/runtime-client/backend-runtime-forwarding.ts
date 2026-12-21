@@ -157,7 +157,14 @@ export function createBackendRuntimeForwarder(
           // Release immediately on abort so a lost or delayed backend cancel reply never leaks.
           controller.signal.addEventListener(
             'abort',
-            () => releaseRuntimeStream(activeStreams, streamKey, subscriptionId, entry, senderSubscriptions),
+            () =>
+              releaseRuntimeStream(
+                activeStreams,
+                streamKey,
+                subscriptionId,
+                entry,
+                senderSubscriptions
+              ),
             { once: true }
           )
           void backend
@@ -179,7 +186,15 @@ export function createBackendRuntimeForwarder(
                 deliver(backendRuntimeUnavailableResponse(subscriptionId, disconnectedMessage))
               }
             })
-            .finally(() => releaseRuntimeStream(activeStreams, streamKey, subscriptionId, entry, senderSubscriptions))
+            .finally(() =>
+              releaseRuntimeStream(
+                activeStreams,
+                streamKey,
+                subscriptionId,
+                entry,
+                senderSubscriptions
+              )
+            )
           return { subscribed: true }
         }
       )

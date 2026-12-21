@@ -28,7 +28,6 @@ import {
   type OfferWslHost
 } from './add-repo-local-path-batch'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
 
 export function useAddRepoLocalFolderFlow({
   isOpen,
@@ -290,24 +289,18 @@ export function useAddRepoLocalFolderFlow({
   })
 
   const handleBrowse = useCallback(async (): Promise<void> => {
-    if (isWindowsRemoteClient()) {
-      return
-    }
     const gen = ++localAddGenRef.current
     setIsAdding(true)
     setAddProjectBusyLabel(addRepoBusyLabels.chooseFolder())
     await runWithFinally(
       async () => {
         const paths = await window.api.repos.pickFolders()
-        if (paths.length === 0 || gen !== localAddGenRef.current) {
-          return
-        }
         const isCurrent = (): boolean => gen === localAddGenRef.current
-        if (
+        const held =
           paths.length === 1
             ? await heldByWslHostOffer(offerWslHost, paths[0], isCurrent)
             : !isCurrent()
-        ) {
+        if (paths.length === 0 || held || !isCurrent()) {
           return
         }
         await handleAddLocalPaths(paths, 'local_folder_picker', gen)

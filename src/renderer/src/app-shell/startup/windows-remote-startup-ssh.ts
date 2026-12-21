@@ -1,4 +1,7 @@
-import { windowsRemoteBlockingSshTargets, windowsRemoteSshTargets } from './windows-remote-startup-steps'
+import {
+  windowsRemoteBlockingSshTargets,
+  windowsRemoteSshTargets
+} from './windows-remote-startup-steps'
 import { restoreSshConnectionsForStartup } from '../../startup/startup-ssh-connection-restore'
 import { collectActiveWorkspaceSshTargetIds } from '../../startup/active-workspace-ssh-targets'
 import { logRendererStartupDiagnostic } from '../../startup/startup-diagnostics'
@@ -12,9 +15,7 @@ export async function restoreStartupSshConnections(args: {
   runtimeHostsPromise: Promise<{ registeredEnvironmentIds?: ReadonlySet<string> }>
   actions: Pick<
     StartupActions,
-    | 'setDeferredSshReconnectTargets'
-    | 'removeDeferredSshReconnectTarget'
-    | 'setSshConnectionState'
+    'setDeferredSshReconnectTargets' | 'removeDeferredSshReconnectTarget' | 'setSshConnectionState'
   >
 }): Promise<void> {
   const connectionIds = windowsRemoteSshTargets(args.sessionRead).filter(

@@ -192,17 +192,14 @@ function registerWslMoveDriverHandlers(
     assertWindowsRemoteExecutionChannelAllowed('wslMove:isRunning')
     return wslHostsGateOpen() && isAnyWslMoveRunning()
   })
-  ipcMain.handle(
-    'wslMove:cancel',
-    (event: RendererEvent, distro: unknown): boolean => {
-      assertWindowsRemoteExecutionChannelAllowed('wslMove:cancel')
-      return (
-        refuseUnlessOpen(event, wslHostsGateOpen) === null &&
-        typeof distro === 'string' &&
-        cancelWslMove(distro)
-      )
-    }
-  )
+  ipcMain.handle('wslMove:cancel', (event: RendererEvent, distro: unknown): boolean => {
+    assertWindowsRemoteExecutionChannelAllowed('wslMove:cancel')
+    return (
+      refuseUnlessOpen(event, wslHostsGateOpen) === null &&
+      typeof distro === 'string' &&
+      cancelWslMove(distro)
+    )
+  })
 }
 
 function invalidRequest(): WslMoveRefusal {

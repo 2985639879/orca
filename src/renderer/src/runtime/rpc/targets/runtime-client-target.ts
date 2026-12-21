@@ -81,7 +81,10 @@ export function hostRouteForAuthority(authority: HostAuthority): HostRoute {
     target:
       endpoint.kind === 'self' && !isWindowsRemoteClient()
         ? { kind: 'local' }
-        : { kind: 'environment', environmentId: endpoint.kind === 'environment' ? endpoint.environmentId : '' },
+        : {
+            kind: 'environment',
+            environmentId: endpoint.kind === 'environment' ? endpoint.environmentId : ''
+          },
     at: authority.at
   }
 }

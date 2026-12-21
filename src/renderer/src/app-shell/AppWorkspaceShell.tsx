@@ -123,9 +123,7 @@ function WorkspacePage({ layout }: { layout: AppChromeLayout }): React.JSX.Eleme
         <WorkspaceSpacePage />
       ) : null}
       {activeView === 'mobile' && isWindowsRemoteViewAllowed(activeView) ? <MobilePage /> : null}
-      {activeView === 'plugins' && isWindowsRemoteViewAllowed(activeView) ? (
-        <PluginsPage />
-      ) : null}
+      {activeView === 'plugins' && isWindowsRemoteViewAllowed(activeView) ? <PluginsPage /> : null}
       <BotDialogMounts />
       {activeView === 'terminal' &&
       creationLayoutActive &&

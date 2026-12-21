@@ -1,5 +1,6 @@
 import { systemPreferences } from 'electron'
 import type { MediaAccessPermissionRequest } from 'electron'
+import { isWindowsRemoteClient } from '../../../../shared/remote-runtime/windows-remote-client-policy'
 
 // macOS requires app-level TCC grants as well as Electron session grants.
 
@@ -10,6 +11,9 @@ export function requestedMediaTypes(
 }
 
 export function hasSystemMediaAccess(mediaType: string | undefined): boolean {
+  if (isWindowsRemoteClient()) {
+    return false
+  }
   if (process.platform !== 'darwin') {
     return true
   }

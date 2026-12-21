@@ -3,8 +3,5 @@ import { getSystemPrefersDark } from '../../lib/terminal/appearance/terminal-the
 import { useAppStore } from '../../store/index'
 
 export function publishWindowsRemoteStartupView(): void {
-  publishTerminalViewAttributesAtAppStart(
-    useAppStore.getState().settings,
-    getSystemPrefersDark()
-  )
+  publishTerminalViewAttributesAtAppStart(useAppStore.getState().settings, getSystemPrefersDark())
 }

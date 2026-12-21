@@ -32,19 +32,21 @@ const OWNER_LISTING_LIMIT = 200
 function isScopedTerminalListResult(
   value: unknown
 ): value is RuntimeTerminalListResultWithoutPreview & { hostScope: RuntimeTerminalListHostScope } {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !Array.isArray((value as { terminals?: unknown }).terminals)
-  ) {
+  if (!value || typeof value !== 'object') {
     return false
   }
-  const hostScope = (value as { hostScope?: unknown }).hostScope
+  if (!('terminals' in value) || !Array.isArray(value.terminals)) {
+    return false
+  }
+  if (!('hostScope' in value) || !value.hostScope || typeof value.hostScope !== 'object') {
+    return false
+  }
+  const hostScope = value.hostScope
   return (
-    Boolean(hostScope) &&
-    typeof hostScope === 'object' &&
-    Array.isArray((hostScope as { hostIds?: unknown }).hostIds) &&
-    Array.isArray((hostScope as { omittedHostIds?: unknown }).omittedHostIds)
+    'hostIds' in hostScope &&
+    Array.isArray(hostScope.hostIds) &&
+    'omittedHostIds' in hostScope &&
+    Array.isArray(hostScope.omittedHostIds)
   )
 }
 

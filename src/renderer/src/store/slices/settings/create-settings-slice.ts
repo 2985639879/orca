@@ -63,10 +63,6 @@ export type SettingsSlice = SettingsSearchState & {
   setActiveRuntimeEnvironmentPreference: (environmentId: string | null) => Promise<boolean>
 }
 
-type LegacyTerminalScrollbackSettingsUpdate = Partial<GlobalSettings> & {
-  terminalScrollbackBytes?: unknown
-}
-
 function normalizeRuntimeEnvironmentId(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
   return trimmed ? trimmed : null
@@ -76,9 +72,10 @@ function normalizeSettingsUpdates(
   updates: Partial<GlobalSettings>,
   currentSettings: GlobalSettings | null
 ): Partial<GlobalSettings> {
-  const { terminalScrollbackBytes: _legacyScrollbackBytes, ...sanitizedUpdates } =
-    updates as LegacyTerminalScrollbackSettingsUpdate
-  void _legacyScrollbackBytes
+  const sanitizedUpdates: Partial<GlobalSettings> & { terminalScrollbackBytes?: unknown } = {
+    ...updates
+  }
+  delete sanitizedUpdates.terminalScrollbackBytes
   if ('terminalQuickCommands' in updates) {
     sanitizedUpdates.terminalQuickCommands = normalizeTerminalQuickCommands(
       updates.terminalQuickCommands
@@ -256,7 +253,7 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
       bumpProviderRuntimeSessionGeneration()
       // Why: this is a focus change, so keep other host state while hydrating only the new owner's default.
       const focusedSettings =
-        (nextSettings as GlobalSettings | undefined) ??
+        nextSettings ??
         (get().settings ? { ...get().settings!, activeRuntimeEnvironmentId: nextId } : null)
       if (focusedSettings) {
         const atStart = get().worktreeVisibilityDefaultsByHost

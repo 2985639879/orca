@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   assertWindowsRemoteClientHostAllowed,
+  assertWindowsRemoteExecutionChannelAllowed,
+  assertWindowsRemoteRuntimeIpcAllowed,
   isWindowsRemoteClient
 } from './windows-remote-client-policy'
 
@@ -12,5 +14,46 @@ describe('Windows remote client host boundary', () => {
     expect(() => assertWindowsRemoteClientHostAllowed('ssh:host', 'win32')).toThrow()
     expect(() => assertWindowsRemoteClientHostAllowed('runtime:server', 'win32')).not.toThrow()
     expect(() => assertWindowsRemoteClientHostAllowed(null, 'linux')).not.toThrow()
+  })
+
+  it('refuses this computer IPC while allowing the runtime upload channels', () => {
+    for (const channel of [
+      'repos:add',
+      'repos:pickFolders',
+      'projects:create',
+      'ssh:connect',
+      'wsl:list',
+      'pty:create',
+      'workspaceCleanup:run',
+      'plugins:list'
+    ]) {
+      expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'win32')).toThrow(channel)
+      expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'linux')).not.toThrow()
+    }
+    expect(() =>
+      assertWindowsRemoteExecutionChannelAllowed('fs:uploadExternalFileToRuntime', 'win32')
+    ).not.toThrow()
+    expect(() => assertWindowsRemoteExecutionChannelAllowed('runtime:call', 'win32')).not.toThrow()
+  })
+
+  it('refuses local runtime RPC on Windows while admitting a paired remote environment', () => {
+    expect(() =>
+      assertWindowsRemoteRuntimeIpcAllowed({ method: 'terminal.list' }, 'win32')
+    ).toThrow()
+    expect(() =>
+      assertWindowsRemoteRuntimeIpcAllowed(
+        { method: 'terminal.list', params: { runtimeEnvironmentId: ' ' } },
+        'win32'
+      )
+    ).toThrow()
+    expect(() =>
+      assertWindowsRemoteRuntimeIpcAllowed(
+        { method: 'terminal.list', params: { runtimeEnvironmentId: 'server-1' } },
+        'win32'
+      )
+    ).not.toThrow()
+    expect(() =>
+      assertWindowsRemoteRuntimeIpcAllowed({ method: 'terminal.list' }, 'linux')
+    ).not.toThrow()
   })
 })

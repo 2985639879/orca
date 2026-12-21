@@ -44,9 +44,7 @@ export function useSettingsNavigationModel(
     model.setPrevScrollbackRows(model.settings?.terminalScrollbackRows)
     if (model.settings) {
       model.setScrollbackMode(
-        SCROLLBACK_PRESETS_ROWS.includes(
-          model.settings.terminalScrollbackRows as (typeof SCROLLBACK_PRESETS_ROWS)[number]
-        )
+        SCROLLBACK_PRESETS_ROWS.some((rows) => rows === model.settings?.terminalScrollbackRows)
           ? 'preset'
           : 'custom'
       )
@@ -149,7 +147,10 @@ export function useSettingsNavigationModel(
     () => new Map(navSections.map((section) => [section.id, section] as const)),
     [navSections]
   )
-  const searchCandidates = useMemo(() => settingsNavigationSearchCandidates(navSections), [navSections])
+  const searchCandidates = useMemo(
+    () => settingsNavigationSearchCandidates(navSections),
+    [navSections]
+  )
   const sectionSearchEntriesById = useMemo(
     () =>
       new Map(

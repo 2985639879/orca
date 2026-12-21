@@ -156,18 +156,11 @@ export function useSettingsStoreModel() {
   const [activeSectionIdState, setActiveSectionIdState] = useState(() =>
     isWindowsRemoteClient() ? 'servers' : 'general'
   )
-  const activeSectionId =
-    isWindowsRemoteClient() && !isWindowsRemoteSettingsSection(activeSectionIdState)
-      ? 'servers'
-      : activeSectionIdState
+  const sectionFor = (sectionId: string): string =>
+    isWindowsRemoteClient() && !isWindowsRemoteSettingsSection(sectionId) ? 'servers' : sectionId
+  const activeSectionId = sectionFor(activeSectionIdState)
   const setActiveSectionId = useCallback((sectionId: string) => {
-    setActiveSectionIdState(
-      isWindowsRemoteClient()
-        ? isWindowsRemoteSettingsSection(sectionId)
-          ? sectionId
-          : 'servers'
-        : sectionId
-    )
+    setActiveSectionIdState(sectionFor(sectionId))
   }, [])
   const [generalSubPage, setGeneralSubPage] = useState<GeneralSubPage | null>(null)
   const [mcpServerSubPage, setMcpServerSubPage] = useState<McpServerSubPage | null>(null)
@@ -310,10 +303,9 @@ export function useSettingsStoreModel() {
     releaseNativeAccounts,
     consumeSettingsNavigation,
     onSettingsHostChoice: (choice: RuntimeClientTarget) => {
-      if (isWindowsRemoteClient() && choice.kind !== 'environment') {
-        return
+      if (!isWindowsRemoteClient() || choice.kind === 'environment') {
+        setSettingsHostChoice(choice)
       }
-      setSettingsHostChoice(choice)
     }
   }
 }

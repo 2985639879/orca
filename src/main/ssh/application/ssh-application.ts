@@ -61,7 +61,8 @@ export async function startSshApplication({
 }): Promise<{ connectionManager: SshConnectionManager; sshStore: SshConnectionStore }> {
   initializeSshConnectionGenerationSession()
   setCurrentRuntime(runtime)
-  setSshTargetRegistryStore(new SshConnectionStore(store))
+  const sshStore = new SshConnectionStore(store)
+  setSshTargetRegistryStore(sshStore)
   setPersistedStore(store)
   const ready = (async () => {
     await hostInitialization
@@ -127,6 +128,6 @@ export async function startSshApplication({
   installManagedOrcadStartStatus()
   return {
     connectionManager: connectionManager!,
-    sshStore: getSshTargetRegistryStore() as SshConnectionStore
+    sshStore
   }
 }

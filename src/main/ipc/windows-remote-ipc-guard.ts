@@ -20,14 +20,4 @@ export function windowsRemoteGuardedHandle(channel: string): void {
   assertWindowsRemoteExecutionChannelAllowed(channel)
 }
 
-export function windowsRemoteGuardedListener<T extends (...args: any[]) => unknown>(
-  channel: string,
-  listener: T
-): T {
-  return ((...args: Parameters<T>) => {
-    assertWindowsRemoteExecutionChannelAllowed(channel)
-    return listener(...args)
-  }) as T
-}
-
 export type { IpcHandleListener }
