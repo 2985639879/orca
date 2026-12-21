@@ -15,7 +15,15 @@ import { hydrateWindowsRemoteWindowStartup } from './startup/windows-remote-wind
 import { RuntimeEnvironmentsPane } from '@/components/settings/runtime-environments/catalog/RuntimeEnvironmentsPane'
 import { RuntimeServersPageProvider } from '@/components/settings/runtime-environments/runtime-servers-page-context'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
+import { getSettingsFocusedExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+
+function selectedWindowsRemoteServerId(
+  settings: Parameters<typeof getSettingsFocusedExecutionHostId>[0]
+): string | null {
+  const target = ipcOrRuntimeTargetForHostId(getSettingsFocusedExecutionHostId(settings))
+  return target ? runtimeTargetEnvironmentId(target) : null
+}
 
 type ServerGateController = {
   getAttempt: () => number
@@ -53,7 +61,7 @@ async function connectRemoteServer(
       )
       return false
     }
-    const previousId = selectedRuntimeEnvironmentId(useAppStore.getState().settings)
+    const previousId = selectedWindowsRemoteServerId(useAppStore.getState().settings)
     const switched = await appStoreActions.setActiveRuntimeEnvironmentPreference(serverId)
     if (switched === false) {
       if (isCurrent()) {
@@ -160,7 +168,7 @@ async function pairRemoteServer(
 
 export function WindowsRemoteGate({ children }: { children: React.ReactNode }): React.JSX.Element {
   const settings = useAppStoreKey('settings')
-  const id = selectedRuntimeEnvironmentId(settings)
+  const id = selectedWindowsRemoteServerId(settings)
   const servers = useAppStoreKey('runtimeEnvironments').filter(isListedRemoteServer)
   const activeStatus = useRuntimeHostStatusSelector(
     id,

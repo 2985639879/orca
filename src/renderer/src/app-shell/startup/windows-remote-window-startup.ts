@@ -13,7 +13,8 @@ import { listRuntimeSessionHostsForStartup } from './startup-runtime-session-hos
 import { hydratePersistedUIAfterStartupRead } from './startup-ui-hydration'
 import { verifyRemoteStartupAtBoot } from './windows-remote-startup'
 import { publishWindowsRemoteStartupView } from './windows-remote-startup-view'
-import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
+import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { ipcOrRuntimeTargetForHostId, runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { WindowsRemoteWindowStartupDependencies } from './windows-remote-window-startup-types'
 
 export type {
@@ -103,7 +104,10 @@ export function hydrateWindowsRemoteWindowStartup(
         actions.fetchSettings({ deferOwnerWorktreeVisibilityDefaults: true })
       )
       await timeRendererStartupStep('fetch-keybindings', () => actions.fetchKeybindings())
-      const activeId = selectedRuntimeEnvironmentId(dependencies.getState().settings)
+      const target = ipcOrRuntimeTargetForHostId(
+        getSettingsFocusedExecutionHostId(dependencies.getState().settings)
+      )
+      const activeId = target ? runtimeTargetEnvironmentId(target) : null
       if (!(await dependencies.verifyRemoteStartup(activeId))) {
         markWindowsRemoteWindowStartupFailed(dependencies)
         return false

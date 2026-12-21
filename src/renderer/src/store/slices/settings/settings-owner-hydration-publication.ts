@@ -9,7 +9,11 @@ import {
 } from './worktree-visibility-owner-settings'
 import { migrateLegacyBrowserUseOptOut } from '@/lib/browser/browser-use-setup-state'
 import { isWindowsRemoteClient } from '@/runtime/windows-remote-client'
-import { selectedRuntimeEnvironmentId } from '@/runtime/hosts/selection/runtime-selection-read'
+import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  ipcOrRuntimeTargetForHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 
 export type SettingsStateSetter = Parameters<StateCreator<AppState, [], []>>[0]
 type SettingsStateGetter = Parameters<StateCreator<AppState, [], []>>[1]
@@ -98,7 +102,11 @@ export async function fetchSettingsWithOwnerHydration(args: {
     if (!shouldPublishSettings()) {
       return
     }
-    if (isWindowsRemoteClient() && !selectedRuntimeEnvironmentId(localSettings)) {
+    const localTarget = ipcOrRuntimeTargetForHostId(
+      getSettingsFocusedExecutionHostId(localSettings)
+    )
+    const localEnvironmentId = localTarget ? runtimeTargetEnvironmentId(localTarget) : null
+    if (isWindowsRemoteClient() && !localEnvironmentId) {
       args.set({ settings: localSettings })
       settleOwnerHydration()
       return

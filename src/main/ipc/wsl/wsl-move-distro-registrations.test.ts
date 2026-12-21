@@ -1,6 +1,7 @@
 // The bridge cards re-ask on every window focus; main must answer from one shared reg.exe read
 // per minute across windows, and never run wsl.exe (which could start the WSL service or a distro).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as WindowsRemoteClientPolicy from '../../../shared/remote-runtime/windows-remote-client-policy'
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 const spawned = vi.hoisted((): string[] => [])
@@ -20,9 +21,9 @@ vi.mock('../../wsl/host-lifecycle/wsl-host-gate', () => ({
   wslHostsServing: () => gate.serving
 }))
 vi.mock('../../../shared/remote-runtime/windows-remote-client-policy', async () => {
-  const actual = await vi.importActual<
-    typeof import('../../../shared/remote-runtime/windows-remote-client-policy')
-  >('../../../shared/remote-runtime/windows-remote-client-policy')
+  const actual = await vi.importActual<typeof WindowsRemoteClientPolicy>(
+    '../../../shared/remote-runtime/windows-remote-client-policy'
+  )
   return {
     ...actual,
     assertWindowsRemoteExecutionChannelAllowed: (channel: string) =>
