@@ -3851,7 +3851,8 @@
           "pendingRemovalRefused": "The server kept a project you removed while it was offline",
           "removeProjectHostUnreachable": "Its server can’t be reached. Remove it from this desktop now, and Orca removes it from the server when it reconnects.",
           "removeProjectLocallyNow": "Remove from this desktop now",
-          "removeProjectHostDisconnected": "Its server is disconnected. Remove it from this desktop now, and Orca removes it from the server when you reconnect."
+          "removeProjectHostDisconnected": "Its server is disconnected. Remove it from this desktop now, and Orca removes it from the server when you reconnect.",
+          "pairBeforeAdd": "Pair a Linux Orca server first"
         },
         "settings": {
           "e12dab333b": "Failed to switch servers"
@@ -35979,5 +35980,18 @@
   "forms": {
     "required": "This field is required.",
     "port": "Enter a port from 1 to 65535."
+  },
+  "windowsRemoteGate": {
+    "serverListError": "Could not load paired servers. Retry to repair the connection.",
+    "unsupportedServer": "Only Linux Orca servers are supported. Verify the server and try again.",
+    "connectError": "Server unavailable. Check its connection or re-pair.",
+    "pairError": "Could not connect to this server. Check its access link and try again.",
+    "title": "Connect to a Linux Orca server",
+    "unavailable": "The server is unavailable. Reconnect or pair another server to continue.",
+    "intro": "Pair a server to start working. This client does not run projects locally.",
+    "loadingWorkspace": "Loading server workspace…",
+    "loadingServers": "Loading servers…",
+    "connect": "{{name}} · Connect",
+    "pair": "Pair or repair server"
   }
 }
