@@ -26,7 +26,7 @@ vi.mock('../../backend-desktop/backend-supervisor-state', () => ({
 }))
 
 const getHandler = () => {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- Electron's test-only getHandler accessor is supplied by the mock above.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The mocked ipcMain above implements getHandler with this signature; production ipcMain is never accessed here.
   const main = ipcMain as typeof ipcMain & {
     getHandler: (channel: string) => (event: unknown, args: unknown) => Promise<unknown>
   }

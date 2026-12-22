@@ -23,18 +23,18 @@ const { registerConvertibleImageSourceSelections, registerConvertedImageSourceHa
   await import('./filesystem-converted-image-source-handler')
 const handlers = new Map<string, IpcHandleListener>()
 const ipc: IpcHandleRegistrar = { handle: (channel, listener) => handlers.set(channel, listener) }
-// oxlint-disable-next-line typescript/consistent-type-assertions -- Handler only uses the mocked path resolver.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This test replaces path resolution and the handler never reads the stub store.
 registerConvertedImageSourceHandler({ store: {} } as FilesystemHandlerContext, ipc)
 const directory = await mkdtemp(join(tmpdir(), 'converted-source-test-'))
 const selected = join(directory, 'selected.heic')
 const privateFile = join(directory, 'private.heic')
 const linked = join(directory, 'linked.heic')
-// oxlint-disable-next-line typescript/consistent-type-assertions -- Only sender id is used by the handler.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The mocked trust check and lifetime use no WebContents methods; grants use only sender.id.
 const sender = { id: 987654 } as WebContents
-// oxlint-disable-next-line typescript/consistent-type-assertions -- Only sender id is used by the handler.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The mocked trust check and lifetime use no WebContents methods; grants use only sender.id.
 const otherSender = { id: 987655 } as WebContents
 const read = (source: WebContents, filePath: string): unknown => {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- IPC listener reads only sender.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This registered handler reads only event.sender; the stub supplies that property.
   const event = { sender: source } as IpcMainInvokeEvent
   return handlers.get('fs:readConvertedImageSource')?.(event, { filePath })
 }
