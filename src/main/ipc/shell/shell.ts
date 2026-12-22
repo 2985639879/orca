@@ -2,6 +2,7 @@ import { translateMain } from '../../i18n/main-i18n'
 import { BrowserWindow, ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { showSingleFlightOpenDialog } from '../dialogs/single-flight-open-dialog'
+import { registerConvertibleImageSourceSelections } from '../filesystem/reads/filesystem-converted-image-source-handler'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname, posix, win32 } from 'node:path'
 import type {
@@ -253,6 +254,7 @@ export function registerShellHandlers(
       },
       BrowserWindow.fromWebContents(event.sender)
     )
+    await registerConvertibleImageSourceSelections(event.sender, result.filePaths)
     return result.canceled ? [] : result.filePaths
   })
 

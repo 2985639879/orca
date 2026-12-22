@@ -38,6 +38,7 @@ describe('Windows remote client host boundary', () => {
       expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'linux')).not.toThrow()
     }
     for (const channel of [
+      'shell:pickAttachments',
       'fs:uploadPathsToAgentSessionAttachments',
       'fs:abortAgentSessionAttachmentUpload',
       'fs:stageExternalPathsForRuntimeUpload',

@@ -87,6 +87,7 @@ const LOCAL_EXECUTION_IPC_CHANNELS = new RegExp(
     'preflight:',
     'mobile:',
     'shell:pick',
+    'shell:pickAttachments',
     'shell:openPath',
     'shell:openInFileManager',
     'shell:openInExternalEditor',
@@ -111,7 +112,8 @@ export function assertWindowsRemoteExecutionChannelAllowed(
   if (
     isWindowsRemoteClient(platform) &&
     LOCAL_EXECUTION_IPC_CHANNELS.test(channel) &&
-    !(channel.startsWith('fs:') && windowsRemoteFileMechanism(channel) !== null)
+    !(channel.startsWith('fs:') && windowsRemoteFileMechanism(channel) !== null) &&
+    channel !== 'shell:pickAttachments'
   ) {
     throw new Error(`Local execution IPC (${channel}) is disabled on the Windows remote client`)
   }
