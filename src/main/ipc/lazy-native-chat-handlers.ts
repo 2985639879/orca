@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type * as NativeChatIpc from './native-chat'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 const NATIVE_CHAT_HANDLE_CHANNELS = [
   'nativeChat:readSession',
@@ -26,6 +27,11 @@ export function registerLazyNativeChatHandlers(): void {
   })
 
   ipcMain.on('nativeChat:subscribe', (event, args: NativeChatIpc.NativeChatSubscribeArgs) => {
+    try {
+      assertWindowsRemoteExecutionChannelAllowed('nativeChat:subscribe')
+    } catch {
+      return
+    }
     void loadModule()
       .then((mod) => {
         mod.handleNativeChatSubscribeEvent(event, args)
@@ -34,6 +40,11 @@ export function registerLazyNativeChatHandlers(): void {
   })
 
   ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
+    try {
+      assertWindowsRemoteExecutionChannelAllowed('nativeChat:unsubscribe')
+    } catch {
+      return
+    }
     if (!loadedModule) {
       return
     }

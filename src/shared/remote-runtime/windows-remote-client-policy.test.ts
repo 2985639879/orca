@@ -26,7 +26,13 @@ describe('Windows remote client host boundary', () => {
       'wslMove:distroRegistrations',
       'pty:create',
       'workspaceCleanup:run',
-      'plugins:list'
+      'plugins:list',
+      'nativeChat:readSession',
+      'nativeChat:resolveGrokTranscriptPath',
+      'nativeChat:conversationNameFailureOutput',
+      'nativeChat:subscribe',
+      'nativeChat:unsubscribe',
+      'localhostWorktreeLabels:register'
     ]) {
       expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'win32')).toThrow(channel)
       expect(() => assertWindowsRemoteExecutionChannelAllowed(channel, 'linux')).not.toThrow()

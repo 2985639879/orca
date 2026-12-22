@@ -19,6 +19,7 @@ import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
 import type { GrokTranscriptLookup } from '../../shared/native-chat/grok-transcript-lookup'
 import { HOST_COPY } from '../../shared/host-copy/host-copy'
+import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
 
 export type NativeChatReadSessionArgs = {
   agent: AgentType
@@ -298,13 +299,25 @@ export function handleNativeChatSubscribeEvent(
   event: IpcMainEvent,
   args: NativeChatSubscribeArgs
 ): void {
+  assertWindowsRemoteExecutionChannelAllowed('nativeChat:subscribe')
   void handleSubscribe(event, args)
 }
 
 export function registerNativeChatHandlers(): void {
   registerNativeChatHandleChannels(ipcMain)
-  ipcMain.on('nativeChat:subscribe', handleNativeChatSubscribeEvent)
+  ipcMain.on('nativeChat:subscribe', (event, args: NativeChatSubscribeArgs) => {
+    try {
+      handleNativeChatSubscribeEvent(event, args)
+    } catch {
+      // Local transcript subscriptions are disabled on Windows remote clients.
+    }
+  })
   ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
+    try {
+      assertWindowsRemoteExecutionChannelAllowed('nativeChat:unsubscribe')
+    } catch {
+      return
+    }
     teardownSubscription(event.sender.id, args.subscriptionId)
   })
 }
