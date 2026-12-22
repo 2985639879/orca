@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { EventEmitter } from 'node:events'
 import { ipcMain } from 'electron'
 import { createBackendRuntimeForwarder } from './backend-runtime-forwarding'
+import type * as AppWindowRegistry from '../../window/app-window-registry'
 
 vi.mock('electron', () => {
   const handlers = new Map<string, (event: unknown, args: unknown) => unknown>()
@@ -15,7 +17,10 @@ vi.mock('electron', () => {
     }
   }
 })
-vi.mock('../../window/app-window-registry', () => ({ windowOfSender: () => undefined }))
+vi.mock('../../window/app-window-registry', async (importOriginal) => ({
+  ...(await importOriginal<typeof AppWindowRegistry>()),
+  windowOfSender: () => undefined
+}))
 vi.mock('../../backend-desktop/backend-supervisor-state', () => ({
   backendRoleMessages: () => ({ disconnected: 'disconnected' })
 }))
@@ -27,7 +32,11 @@ const getHandler = () => {
   }
   return main.getHandler('runtime:call')
 }
-const sender = { id: 874, mainFrame: { id: 1 }, isDestroyed: () => false }
+const sender = Object.assign(new EventEmitter(), {
+  id: 874,
+  mainFrame: { id: 1 },
+  isDestroyed: () => false
+})
 const event = { sender, senderFrame: sender.mainFrame }
 const backend = {
   callRuntimeControl: vi.fn(async () => ({ id: 'desktop-ipc', ok: true, result: true }))
