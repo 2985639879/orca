@@ -32,7 +32,7 @@ jobs:
       - name: Build native components
         run: pnpm run build:native
       - name: Build Windows x64 installer
-        run: pnpm run build:win -- --x64 --publish never
+        run: pnpm run build:win --x64 --publish never
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
