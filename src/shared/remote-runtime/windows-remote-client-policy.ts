@@ -127,14 +127,7 @@ export function assertWindowsRemoteRuntimeIpcAllowed(
   },
   platform: NodeJS.Platform = process.platform
 ): void {
-  if (!isWindowsRemoteClient(platform)) {
-    return
-  }
-  const environmentId =
-    args.params && typeof args.params === 'object' && 'runtimeEnvironmentId' in args.params
-      ? args.params.runtimeEnvironmentId
-      : null
-  if (typeof environmentId !== 'string' || !environmentId.trim()) {
+  if (isWindowsRemoteClient(platform)) {
     throw new Error(`Local runtime RPC (${args.method}) is disabled on the Windows remote client`)
   }
 }

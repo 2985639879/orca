@@ -69,7 +69,7 @@ describe('Windows remote client host boundary', () => {
     expect(() => assertWindowsRemoteExecutionChannelAllowed('runtime:call', 'win32')).not.toThrow()
   })
 
-  it('refuses local runtime RPC on Windows while admitting a paired remote environment', () => {
+  it('refuses local runtime RPC on Windows even with a forged remote environment id', () => {
     expect(() =>
       assertWindowsRemoteRuntimeIpcAllowed({ method: 'terminal.list' }, 'win32')
     ).toThrow()
@@ -84,7 +84,7 @@ describe('Windows remote client host boundary', () => {
         { method: 'terminal.list', params: { runtimeEnvironmentId: 'server-1' } },
         'win32'
       )
-    ).not.toThrow()
+    ).toThrow()
     expect(() =>
       assertWindowsRemoteRuntimeIpcAllowed({ method: 'terminal.list' }, 'linux')
     ).not.toThrow()
