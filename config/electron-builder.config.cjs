@@ -933,6 +933,8 @@ module.exports = {
   },
   nsis: {
     artifactName: getWindowsInstallerArtifactName(),
+    oneClick: false,
+    allowToChangeInstallationDirectory: true,
     shortcutName: '${productName}',
     uninstallDisplayName: '${productName}',
     createDesktopShortcut: 'always',
