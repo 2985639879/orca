@@ -1,5 +1,8 @@
 import { ipcMain, powerMonitor, session } from 'electron'
-import { assertWindowsRemoteExecutionChannelAllowed } from '../../shared/remote-runtime/windows-remote-client-policy'
+import {
+  assertWindowsRemoteExecutionChannelAllowed,
+  isWindowsRemoteClient
+} from '../../shared/remote-runtime/windows-remote-client-policy'
 import { setPtyHostBindings } from '../ipc/pty/pty-host-bindings'
 import { windowOfSender } from '../window/app-window-registry'
 import { electronRuntimeDesktopSurface } from './electron-runtime-desktop-surface'
@@ -27,6 +30,9 @@ export function installElectronNativeServices(): void {
     },
     on: (channel: string, listener: Parameters<typeof ipcMain.on>[1]) => {
       ipcMain.on(channel, (event, ...args) => {
+        if (isWindowsRemoteClient()) {
+          return
+        }
         assertWindowsRemoteExecutionChannelAllowed(channel)
         listener(event, ...args)
       })

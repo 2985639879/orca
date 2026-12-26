@@ -155,7 +155,7 @@ export function createBackendTerminalForwarder(
     event: IpcMainEvent,
     args: unknown[]
   ): void => {
-    if (event.sender.isDestroyed() || !isCurrentMainFrame(event)) {
+    if (isWindowsRemoteClient() || event.sender.isDestroyed() || !isCurrentMainFrame(event)) {
       return
     }
     options.trackSender(event.sender)
